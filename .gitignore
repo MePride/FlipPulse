@@ -1,0 +1,17 @@
+.DS_Store
+__pycache__/
+*.pyc
+*.pyo
+.venv/
+venv/
+.idea/
+.gradle/
+local.properties
+android/local.properties
+android/build/
+android/app/build/
+android/.gradle/
+*.jks
+*.keystore
+*.apk
+!docs/

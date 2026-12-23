@@ -1,0 +1,62 @@
+package com.mepride.flippulse
+
+import android.content.Context
+
+object PulsePrefs {
+    private const val PREFS_NAME = "flippulse_prefs"
+    private const val KEY_SERVER_URL = "server_url"
+    private const val KEY_TOKEN = "token"
+    private const val KEY_LIVE_MONITOR = "live_monitor"
+    private const val KEY_LAST_JSON = "last_json"
+    private const val KEY_LAST_ERROR = "last_error"
+    private const val KEY_LAST_SYNC_MS = "last_sync_ms"
+
+    private fun prefs(context: Context) =
+        context.applicationContext.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+
+    fun getServerUrl(context: Context): String =
+        prefs(context).getString(KEY_SERVER_URL, "")?.trim().orEmpty()
+
+    fun setServerUrl(context: Context, url: String) {
+        prefs(context).edit().putString(KEY_SERVER_URL, url.trim().trimEnd('/')).apply()
+    }
+
+    fun getToken(context: Context): String =
+        prefs(context).getString(KEY_TOKEN, "")?.trim().orEmpty()
+
+    fun setToken(context: Context, token: String) {
+        prefs(context).edit().putString(KEY_TOKEN, token.trim()).apply()
+    }
+
+    fun isLiveMonitorEnabled(context: Context): Boolean =
+        prefs(context).getBoolean(KEY_LIVE_MONITOR, false)
+
+    fun setLiveMonitorEnabled(context: Context, enabled: Boolean) {
+        prefs(context).edit().putBoolean(KEY_LIVE_MONITOR, enabled).apply()
+    }
+
+    fun saveSuccess(context: Context, rawJson: String) {
+        prefs(context).edit()
+            .putString(KEY_LAST_JSON, rawJson)
+            .putString(KEY_LAST_ERROR, "")
+            .putLong(KEY_LAST_SYNC_MS, System.currentTimeMillis())
+            .apply()
+    }
+
+    fun saveError(context: Context, message: String) {
+        prefs(context).edit()
+            .putString(KEY_LAST_ERROR, message)
+            .apply()
+    }
+
+    fun getCachedSnapshot(context: Context): TelemetrySnapshot? {
+        val raw = prefs(context).getString(KEY_LAST_JSON, null) ?: return null
+        return runCatching { TelemetrySnapshot.fromJson(raw) }.getOrNull()
+    }
+
+    fun getLastError(context: Context): String =
+        prefs(context).getString(KEY_LAST_ERROR, "").orEmpty()
+
+    fun getLastSyncMs(context: Context): Long =
+        prefs(context).getLong(KEY_LAST_SYNC_MS, 0L)
+}

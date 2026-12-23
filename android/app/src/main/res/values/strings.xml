@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">FlipPulse</string>
+    <string name="widget_name">FlipPulse AI &amp; Mac</string>
+    <string name="widget_desc">Mac memory, AI agents, and live task status on your Z Flip cover screen</string>
+</resources>
