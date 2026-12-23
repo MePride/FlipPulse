@@ -32,7 +32,7 @@ cat > "${PLIST_PATH}" <<EOF
   <key>EnvironmentVariables</key>
   <dict>
     <key>PATH</key>
-    <string>/opt/homebrew/bin:/usr/local/bin:/usr/bin:/bin</string>
+    <string>/opt/homebrew/bin:/usr/local/bin:/usr/bin:/bin:/usr/sbin:/sbin</string>
     <key>FLIP_PULSE_TOKEN</key>
     <string>${TOKEN}</string>
   </dict>

@@ -113,7 +113,7 @@ def detect_tailscale_ip() -> str:
 
 
 def collect_memory() -> dict[str, Any]:
-    total_bytes = int(run_cmd(["sysctl", "-n", "hw.memsize"]) or "0")
+    total_bytes = int(run_cmd(["/usr/sbin/sysctl", "-n", "hw.memsize"]) or "0")
     vm_out = run_cmd(["vm_stat"])
     page_size = 16384
     m_page = re.search(r"page size of (\d+) bytes", vm_out)
@@ -143,12 +143,12 @@ def collect_memory() -> dict[str, Any]:
     used_pct = round((used_bytes / total_bytes) * 100.0, 1) if total_bytes else 0.0
 
     # Memory pressure level: 1 = normal, 2 = warn, 4 = critical
-    level_raw = run_cmd(["sysctl", "-n", "kern.memorystatus_vm_pressure_level"])
+    level_raw = run_cmd(["/usr/sbin/sysctl", "-n", "kern.memorystatus_vm_pressure_level"])
     pressure_map = {"1": "normal", "2": "warn", "4": "critical"}
     pressure = pressure_map.get(level_raw, "normal")
 
     # Swap usage: "total = 2048.00M  used = 512.00M  free = 1536.00M ..."
-    swap_out = run_cmd(["sysctl", "-n", "vm.swapusage"])
+    swap_out = run_cmd(["/usr/sbin/sysctl", "-n", "vm.swapusage"])
     swap_used_mb = 0.0
     swap_total_mb = 0.0
     m_su = re.search(r"used\s*=\s*([\d.]+)([MG])", swap_out)
@@ -173,7 +173,7 @@ def collect_memory() -> dict[str, Any]:
 
 
 def collect_uptime_sec() -> int:
-    out = run_cmd(["sysctl", "-n", "kern.boottime"])
+    out = run_cmd(["/usr/sbin/sysctl", "-n", "kern.boottime"])
     m = re.search(r"sec\s*=\s*(\d+)", out)
     if m:
         return max(0, int(time.time()) - int(m.group(1)))
@@ -182,7 +182,7 @@ def collect_uptime_sec() -> int:
 
 def collect_processes_and_cpu() -> tuple[dict[str, Any], list[dict[str, Any]], list[dict[str, Any]]]:
     cores = os.cpu_count() or 1
-    load_out = run_cmd(["sysctl", "-n", "vm.loadavg"])
+    load_out = run_cmd(["/usr/sbin/sysctl", "-n", "vm.loadavg"])
     loads = re.findall(r"[\d.]+", load_out)
     load_1m = float(loads[0]) if len(loads) > 0 else 0.0
     load_5m = float(loads[1]) if len(loads) > 1 else 0.0
