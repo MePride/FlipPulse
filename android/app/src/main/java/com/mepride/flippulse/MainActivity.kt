@@ -1,10 +1,13 @@
 package com.mepride.flippulse
 
 import android.Manifest
+import android.content.Intent
 import android.content.pm.PackageManager
 import android.content.res.Configuration
+import android.net.Uri
 import android.os.Build
 import android.os.Bundle
+import android.provider.Settings
 import android.view.View
 import android.view.WindowManager
 import android.widget.Button
@@ -38,6 +41,7 @@ class MainActivity : AppCompatActivity() {
     private lateinit var etServerUrl: EditText
     private lateinit var etToken: EditText
     private lateinit var swKeepAwake: MaterialSwitch
+    private lateinit var swCoverAutoShow: MaterialSwitch
     private lateinit var swLiveMonitor: MaterialSwitch
     private lateinit var btnRotate: Button
 
@@ -67,6 +71,7 @@ class MainActivity : AppCompatActivity() {
         etServerUrl = findViewById(R.id.et_server_url)
         etToken = findViewById(R.id.et_token)
         swKeepAwake = findViewById(R.id.sw_keep_awake)
+        swCoverAutoShow = findViewById(R.id.sw_cover_auto_show)
         swLiveMonitor = findViewById(R.id.sw_live_monitor)
         btnRotate = findViewById(R.id.btn_rotate)
 
@@ -85,6 +90,7 @@ class MainActivity : AppCompatActivity() {
         etServerUrl.setText(PulsePrefs.getServerUrl(this))
         etToken.setText(PulsePrefs.getToken(this))
         swKeepAwake.isChecked = PulsePrefs.isKeepAwakeEnabled(this)
+        swCoverAutoShow.isChecked = PulsePrefs.isCoverAutoShowEnabled(this)
         swLiveMonitor.isChecked = PulsePrefs.isLiveMonitorEnabled(this)
         updateRotateButtonLabel()
 
@@ -100,6 +106,26 @@ class MainActivity : AppCompatActivity() {
         swKeepAwake.setOnCheckedChangeListener { _, checked ->
             PulsePrefs.setKeepAwakeEnabled(this, checked)
             applyKeepScreenOn()
+        }
+
+        swCoverAutoShow.setOnCheckedChangeListener { _, checked ->
+            PulsePrefs.setCoverAutoShowEnabled(this, checked)
+            if (checked) {
+                if (!Settings.canDrawOverlays(this)) {
+                    Toast.makeText(this, "请授予“出现在其他应用顶部”权限以支持亮屏自动回表盘", Toast.LENGTH_LONG).show()
+                    startActivity(
+                        Intent(
+                            Settings.ACTION_MANAGE_OVERLAY_PERMISSION,
+                            Uri.parse("package:$packageName")
+                        )
+                    )
+                }
+                if (!PulsePrefs.isLiveMonitorEnabled(this)) {
+                    PulsePrefs.setLiveMonitorEnabled(this, true)
+                    swLiveMonitor.isChecked = true
+                    applyLiveMonitor(true)
+                }
+            }
         }
 
         swLiveMonitor.setOnCheckedChangeListener { _, checked ->
@@ -133,6 +159,9 @@ class MainActivity : AppCompatActivity() {
         super.onResume()
         applyDisplayLayout(resources.configuration)
         applyKeepScreenOn()
+        if (PulsePrefs.isCoverAutoShowEnabled(this) || PulsePrefs.isLiveMonitorEnabled(this)) {
+            applyLiveMonitor(true)
+        }
         startForegroundAutoRefresh()
     }
 

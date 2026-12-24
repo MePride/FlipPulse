@@ -1,16 +1,22 @@
 package com.mepride.flippulse
 
+import android.app.ActivityOptions
 import android.app.Notification
 import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.app.PendingIntent
 import android.app.Service
+import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
+import android.content.IntentFilter
 import android.content.pm.ServiceInfo
 import android.graphics.Color
+import android.hardware.display.DisplayManager
 import android.os.Build
 import android.os.IBinder
+import android.provider.Settings
+import android.view.Display
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -26,8 +32,31 @@ class PulseMonitorService : Service() {
 
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private var pollJob: Job? = null
+    private var screenReceiverRegistered = false
+
+    private val screenReceiver = object : BroadcastReceiver() {
+        override fun onReceive(context: Context, intent: Intent) {
+            if (intent.action == Intent.ACTION_SCREEN_ON) {
+                if (!PulsePrefs.isCoverAutoShowEnabled(context)) return
+                scope.launch(Dispatchers.Main) {
+                    // Wait briefly for One UI SubHomeActivity wake transition, then place FlipPulse on top
+                    delay(180L)
+                    maybeLaunchOnCoverDisplay()
+                }
+            }
+        }
+    }
 
     override fun onBind(intent: Intent?): IBinder? = null
+
+    override fun onCreate() {
+        super.onCreate()
+        if (!screenReceiverRegistered) {
+            val filter = IntentFilter(Intent.ACTION_SCREEN_ON)
+            registerReceiver(screenReceiver, filter)
+            screenReceiverRegistered = true
+        }
+    }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         if (intent?.action == ACTION_STOP) {
@@ -47,6 +76,33 @@ class PulseMonitorService : Service() {
         return START_STICKY
     }
 
+    private fun maybeLaunchOnCoverDisplay() {
+        if (!Settings.canDrawOverlays(this)) return
+        val dm = getSystemService(DisplayManager::class.java) ?: return
+        val displays = dm.displays
+        val mainDisplay = displays.firstOrNull { it.displayId == Display.DEFAULT_DISPLAY }
+        val coverDisplay = displays.firstOrNull {
+            it.displayId != Display.DEFAULT_DISPLAY && it.state == Display.STATE_ON
+        } ?: return
+
+        // Only auto-show on cover screen when inner screen is OFF (folded / Tent Mode)
+        if (mainDisplay != null && mainDisplay.state == Display.STATE_ON) return
+
+        runCatching {
+            val launchIntent = Intent(this, MainActivity::class.java).apply {
+                addFlags(
+                    Intent.FLAG_ACTIVITY_NEW_TASK or
+                        Intent.FLAG_ACTIVITY_SINGLE_TOP or
+                        Intent.FLAG_ACTIVITY_REORDER_TO_FRONT
+                )
+            }
+            val options = ActivityOptions.makeBasic()
+                .setLaunchDisplayId(coverDisplay.displayId)
+                .toBundle()
+            startActivity(launchIntent, options)
+        }
+    }
+
     private fun startPolling() {
         pollJob?.cancel()
         pollJob = scope.launch {
@@ -63,6 +119,10 @@ class PulseMonitorService : Service() {
     }
 
     override fun onDestroy() {
+        if (screenReceiverRegistered) {
+            runCatching { unregisterReceiver(screenReceiver) }
+            screenReceiverRegistered = false
+        }
         pollJob?.cancel()
         scope.cancel()
         super.onDestroy()
@@ -75,7 +135,7 @@ class PulseMonitorService : Service() {
             "FlipPulse Live Status",
             NotificationManager.IMPORTANCE_LOW
         ).apply {
-            description = "Live Mac memory & AI quota status for Cover Screen Now Bar"
+            description = "Live Mac memory & AI quota status for Cover Screen & Now Bar"
             setShowBadge(false)
             lockscreenVisibility = Notification.VISIBILITY_PUBLIC
         }
