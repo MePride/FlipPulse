@@ -4,8 +4,11 @@ import android.graphics.Bitmap
 import android.graphics.BlurMaskFilter
 import android.graphics.Canvas
 import android.graphics.Color
+import android.graphics.Matrix
 import android.graphics.Paint
 import android.graphics.Path
+import android.graphics.PathMeasure
+import android.graphics.RectF
 import android.graphics.Typeface
 import android.text.TextPaint
 import android.text.TextUtils
@@ -42,6 +45,9 @@ object CoverCanvasRenderer {
         snapshot: TelemetrySnapshot?,
         error: String = "",
         lastSyncMs: Long = 0L,
+        rotationDegrees: Int = 0,
+        shiftX: Float = 0f,
+        shiftY: Float = 0f,
     ): Bitmap {
         val quotas = if (snapshot != null && snapshot.quotas.isNotEmpty()) {
             fun toQuota(id: String): Quota {
@@ -71,14 +77,23 @@ object CoverCanvasRenderer {
             null
         }
 
-        return render(
+        val base = render(
             snapshot = snapshot,
             error = error,
             lastSyncMs = lastSyncMs,
             diskUsedPercent = snapshot?.diskUsedPercent,
             quotas = quotas,
             sessions = sessions,
+            shiftX = shiftX,
+            shiftY = shiftY,
         )
+        val rot = ((rotationDegrees % 360) + 360) % 360
+        if (rot == 0) return base
+
+        val matrix = Matrix().apply { postRotate(rot.toFloat()) }
+        val rotated = Bitmap.createBitmap(base, 0, 0, base.width, base.height, matrix, true)
+        base.recycle()
+        return rotated
     }
 
     fun render(
@@ -88,6 +103,8 @@ object CoverCanvasRenderer {
         diskUsedPercent: Double? = null,
         quotas: Quotas = Quotas(),
         sessions: List<Session>? = null,
+        shiftX: Float = 0f,
+        shiftY: Float = 0f,
     ): Bitmap {
         val bitmap = Bitmap.createBitmap(WIDTH, HEIGHT, Bitmap.Config.ARGB_8888)
         bitmap.density = Bitmap.DENSITY_NONE
@@ -115,8 +132,12 @@ object CoverCanvasRenderer {
         val rows = sessions ?: snapshot?.let(::sessionsFor).orEmpty()
 
         // Hard clip regions guarantee zero pixels touch the Z Flip 6 dual-camera cutout at [320,720) x [628,748).
+        val dx = shiftX.coerceIn(-4f, 4f)
+        val dy = shiftY.coerceIn(-4f, 4f)
+
         canvas.save()
-        canvas.clipRect(0, 18, WIDTH, 616)
+        canvas.clipRect(0, 14, WIDTH, 620)
+        canvas.translate(dx, dy)
         face.host(snapshot, diskUsedPercent.percent(), connection)
         face.gauge(40f, Brand.ANTIGRAVITY, quotas.antigravity, rows)
         face.gauge(264f, Brand.CODEX, quotas.codex, rows)
@@ -125,7 +146,8 @@ object CoverCanvasRenderer {
         canvas.restore()
 
         canvas.save()
-        canvas.clipRect(24, 650, 300, 724)
+        canvas.clipRect(20, 646, 304, 728)
+        canvas.translate(dx, dy)
         face.syncPill(time, connection)
         canvas.restore()
 
@@ -232,9 +254,10 @@ object CoverCanvasRenderer {
                 else -> CYAN
             }
 
-            ring(112f, ram, ramColor)
-            ring(84f, cpu, GREEN)
-            ring(56f, disk, VIOLET)
+            // Three mathematically concentric rounded squares (corner radius shrinks by ring pitch)
+            roundedSquareRing(110f, 42f, ram, ramColor)
+            roundedSquareRing(83f, 28f, cpu, GREEN)
+            roundedSquareRing(56f, 16f, disk, VIOLET)
             pulseMark()
 
             dot(335f, 47f, connection)
@@ -259,33 +282,69 @@ object CoverCanvasRenderer {
             percentReading("DISK", 250f, VIOLET, disk)
         }
 
-        private fun ring(radius: Float, value: Double?, tint: Int) {
+        private val segmentPath = Path()
+        private val arcRect = RectF()
+
+        /**
+         * Builds a clockwise rounded-square path starting at 12 o'clock (top-center)
+         * so progress sweeps cleanly from top-center around all 4 rounded corners.
+         */
+        private fun buildRoundedSquarePath(cx: Float, cy: Float, half: Float, cornerRadius: Float): Path {
+            val r = cornerRadius.coerceIn(4f, half - 1f)
+            val left = cx - half
+            val top = cy - half
+            val right = cx + half
+            val bottom = cy + half
+            val d = r * 2f
+
+            path.rewind()
+            path.moveTo(cx, top)
+            path.lineTo(right - r, top)
+            arcRect.set(right - d, top, right, top + d)
+            path.arcTo(arcRect, -90f, 90f, false)
+
+            path.lineTo(right, bottom - r)
+            arcRect.set(right - d, bottom - d, right, bottom)
+            path.arcTo(arcRect, 0f, 90f, false)
+
+            path.lineTo(left + r, bottom)
+            arcRect.set(left, bottom - d, left + d, bottom)
+            path.arcTo(arcRect, 90f, 90f, false)
+
+            path.lineTo(left, top + r)
+            arcRect.set(left, top, left + d, top + d)
+            path.arcTo(arcRect, 180f, 90f, false)
+
+            path.close()
+            return path
+        }
+
+        private fun roundedSquareRing(half: Float, cornerRadius: Float, value: Double?, tint: Int) {
             val x = 162f
             val y = 145f
-            val stroke = stroke(tint, 18.5f)
+            val fullPath = buildRoundedSquarePath(x, y, half, cornerRadius)
+            val stroke = stroke(tint, 18f)
 
+            // 16% tinted track
             stroke.alpha = 41
-            canvas.drawCircle(x, y, radius, stroke)
+            canvas.drawPath(fullPath, stroke)
 
             if (value == null || value <= 0.0) return
 
-            val sweep = (value * 3.6).toFloat()
+            val measure = PathMeasure(fullPath, false)
+            val totalLen = measure.length
+            val stopLen = (totalLen * (value / 100.0)).toFloat().coerceIn(0f, totalLen)
+            segmentPath.rewind()
+            measure.getSegment(0f, stopLen, segmentPath, true)
 
+            // Soft outer bloom, then crisp foreground stroke
             stroke.alpha = 46
             stroke.maskFilter = glow
-            canvas.drawArc(
-                x - radius, y - radius,
-                x + radius, y + radius,
-                -90f, sweep, false, stroke
-            )
+            canvas.drawPath(segmentPath, stroke)
 
             stroke.maskFilter = null
             stroke.alpha = 255
-            canvas.drawArc(
-                x - radius, y - radius,
-                x + radius, y + radius,
-                -90f, sweep, false, stroke
-            )
+            canvas.drawPath(segmentPath, stroke)
         }
 
         private fun percentReading(

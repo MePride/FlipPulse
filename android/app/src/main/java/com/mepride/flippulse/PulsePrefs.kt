@@ -7,6 +7,8 @@ object PulsePrefs {
     private const val KEY_SERVER_URL = "server_url"
     private const val KEY_TOKEN = "token"
     private const val KEY_LIVE_MONITOR = "live_monitor"
+    private const val KEY_KEEP_AWAKE = "keep_awake"
+    private const val KEY_ROTATION_DEG = "rotation_deg"
     private const val KEY_LAST_JSON = "last_json"
     private const val KEY_LAST_ERROR = "last_error"
     private const val KEY_LAST_SYNC_MS = "last_sync_ms"
@@ -33,6 +35,20 @@ object PulsePrefs {
 
     fun setLiveMonitorEnabled(context: Context, enabled: Boolean) {
         prefs(context).edit().putBoolean(KEY_LIVE_MONITOR, enabled).apply()
+    }
+
+    fun isKeepAwakeEnabled(context: Context): Boolean =
+        prefs(context).getBoolean(KEY_KEEP_AWAKE, true)
+
+    fun setKeepAwakeEnabled(context: Context, enabled: Boolean) {
+        prefs(context).edit().putBoolean(KEY_KEEP_AWAKE, enabled).apply()
+    }
+
+    fun getRotationDegrees(context: Context): Int =
+        prefs(context).getInt(KEY_ROTATION_DEG, 0)
+
+    fun setRotationDegrees(context: Context, deg: Int) {
+        prefs(context).edit().putInt(KEY_ROTATION_DEG, ((deg % 360) + 360) % 360).apply()
     }
 
     fun saveSuccess(context: Context, rawJson: String) {
