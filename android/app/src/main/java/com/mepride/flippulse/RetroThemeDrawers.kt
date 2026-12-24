@@ -396,6 +396,7 @@ internal object RetroThemeDrawers {
         // 4. Footer pills strictly left of camera cutout (x < 379)
         val syncRect = CoverCanvasRenderer.HIT_SYNC_PILL
         val themeRect = CoverCanvasRenderer.HIT_THEME_PILL
+        val rotRect = CoverCanvasRenderer.HIT_ROTATE_PILL
         val cy = syncRect.centerY()
 
         // Sync pill
@@ -410,19 +411,19 @@ internal object RetroThemeDrawers {
         paint.style = Paint.Style.FILL
         paint.color = if (isOnline) PHOSPHOR else 0xFFFF5555.toInt()
         paint.alpha = (255 * state.pulseAlpha).roundToInt().coerceIn(150, 255)
-        canvas.drawCircle(44f, cy, 6f, paint)
+        canvas.drawCircle(38f, cy, 5.5f, paint)
         paint.alpha = 255
 
         text.typeface = monoBold
-        text.textSize = 23f
+        text.textSize = 22f
         text.color = PHOSPHOR
         text.textAlign = Paint.Align.LEFT
-        canvas.drawText(timeText, 64f, cy + 8f, text)
-        CoverCanvasRenderer.drawRefreshGlyph(canvas, 176f, cy, 21f, PHOSPHOR, state.refreshSpinDeg, paint, path)
+        canvas.drawText(timeText, 55f, cy + 8f, text)
+        CoverCanvasRenderer.drawRefreshGlyph(canvas, 160f, cy, 20f, PHOSPHOR, state.refreshSpinDeg, paint, path)
 
-        // Auto-hiding theme pill
+        // Auto-hiding Theme + Rotate pills
         if (state.themeButtonAlpha > 0.02f) {
-            val layer = canvas.saveLayerAlpha(themeRect.left - 4f, themeRect.top - 4f, themeRect.right + 4f, themeRect.bottom + 4f, (state.themeButtonAlpha * 255f).roundToInt().coerceIn(0, 255))
+            val layer = canvas.saveLayerAlpha(themeRect.left - 4f, themeRect.top - 4f, rotRect.right + 4f, rotRect.bottom + 4f, (state.themeButtonAlpha * 255f).roundToInt().coerceIn(0, 255))
             paint.style = Paint.Style.FILL
             paint.color = 0xFF041208.toInt()
             canvas.drawRoundRect(themeRect, 8f, 8f, paint)
@@ -432,12 +433,21 @@ internal object RetroThemeDrawers {
             canvas.drawRoundRect(themeRect, 8f, 8f, paint)
 
             text.typeface = monoBold
-            text.textSize = 18f
+            text.textSize = 16f
             text.color = PHOSPHOR
             text.textAlign = Paint.Align.CENTER
-            text.letterSpacing = 0.06f
-            canvas.drawText("F · CRT", themeRect.centerX(), cy + 7f, text)
+            text.letterSpacing = 0.04f
+            canvas.drawText("F · CRT", themeRect.centerX(), cy + 6f, text)
             text.letterSpacing = 0f
+
+            paint.style = Paint.Style.FILL
+            paint.color = 0xFF041208.toInt()
+            canvas.drawRoundRect(rotRect, 8f, 8f, paint)
+            paint.style = Paint.Style.STROKE
+            paint.strokeWidth = 1.8f
+            paint.color = PHOSPHOR
+            canvas.drawRoundRect(rotRect, 8f, 8f, paint)
+            CoverCanvasRenderer.drawRotateGlyph(canvas, rotRect.centerX(), cy, 21f, PHOSPHOR, paint, path)
             canvas.restoreToCount(layer)
         }
 
@@ -732,6 +742,7 @@ internal object RetroThemeDrawers {
         // 5. Footer pills strictly left of camera cutout (x < 379)
         val syncRect = CoverCanvasRenderer.HIT_SYNC_PILL
         val themeRect = CoverCanvasRenderer.HIT_THEME_PILL
+        val rotRect = CoverCanvasRenderer.HIT_ROTATE_PILL
         val cy = syncRect.centerY()
 
         // Sync pill: paper fill + 2.6px ink outline
@@ -746,30 +757,39 @@ internal object RetroThemeDrawers {
         paint.style = Paint.Style.FILL
         paint.color = if (isOnline) INK else RED
         paint.alpha = (255 * state.pulseAlpha).roundToInt().coerceIn(160, 255)
-        canvas.drawCircle(44f, cy, 6f, paint)
+        canvas.drawCircle(38f, cy, 5.5f, paint)
         paint.alpha = 255
 
         text.typeface = monoBold
-        text.textSize = 23f
+        text.textSize = 22f
         text.color = INK
         text.textAlign = Paint.Align.LEFT
-        canvas.drawText(timeText, 64f, cy + 8f, text)
-        CoverCanvasRenderer.drawRefreshGlyph(canvas, 176f, cy, 21f, INK, state.refreshSpinDeg, paint, path)
+        canvas.drawText(timeText, 55f, cy + 8f, text)
+        CoverCanvasRenderer.drawRefreshGlyph(canvas, 160f, cy, 20f, INK, state.refreshSpinDeg, paint, path)
 
-        // Auto-hiding Theme pill: inverted solid ink pill with crisp paper text
+        // Auto-hiding Theme + Rotate pills
         if (state.themeButtonAlpha > 0.02f) {
-            val layer = canvas.saveLayerAlpha(themeRect.left - 4f, themeRect.top - 4f, themeRect.right + 4f, themeRect.bottom + 4f, (state.themeButtonAlpha * 255f).roundToInt().coerceIn(0, 255))
+            val layer = canvas.saveLayerAlpha(themeRect.left - 4f, themeRect.top - 4f, rotRect.right + 4f, rotRect.bottom + 4f, (state.themeButtonAlpha * 255f).roundToInt().coerceIn(0, 255))
             paint.style = Paint.Style.FILL
             paint.color = INK
             canvas.drawRoundRect(themeRect, 14f, 14f, paint)
 
             text.typeface = monoBold
-            text.textSize = 18f
+            text.textSize = 16f
             text.color = PAPER
             text.textAlign = Paint.Align.CENTER
-            text.letterSpacing = 0.05f
-            canvas.drawText("G · E-INK", themeRect.centerX(), cy + 7f, text)
+            text.letterSpacing = 0.03f
+            canvas.drawText("G · E-INK", themeRect.centerX(), cy + 6f, text)
             text.letterSpacing = 0f
+
+            paint.style = Paint.Style.FILL
+            paint.color = PAPER
+            canvas.drawRoundRect(rotRect, 14f, 14f, paint)
+            paint.style = Paint.Style.STROKE
+            paint.strokeWidth = 2.6f
+            paint.color = INK
+            canvas.drawRoundRect(rotRect, 14f, 14f, paint)
+            CoverCanvasRenderer.drawRotateGlyph(canvas, rotRect.centerX(), cy, 21f, INK, paint, path)
             canvas.restoreToCount(layer)
         }
 

@@ -239,7 +239,7 @@
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:layout_marginTop="8dp"
-                    android:text="主题切换按钮平时自动隐藏 · 轻触外屏浮现并可一键轮切四套主题 · 点 ↻ 刷新 · 长按旋转"
+                    android:text="切换主题与旋转按钮平时自动隐藏 · 轻触外屏浮现 · 点 ⟳ 平滑旋转 0°/90°/180°/270°"
                     android:textColor="@color/text_muted"
                     android:textSize="11sp" />
             </LinearLayout>

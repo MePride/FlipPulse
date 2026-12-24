@@ -118,7 +118,7 @@ class MainActivity : AppCompatActivity() {
                 val next = PulsePrefs.toggleTheme(this)
                 applyTheme(next, animate = true)
             }
-            face.onLongPressRotate = { cycleRotation() }
+            face.onRotateRequested = { cycleRotation(animate = true) }
         }
         bindFaceCallbacks(deskFaceView)
         bindFaceCallbacks(liveFaceView)
@@ -140,7 +140,7 @@ class MainActivity : AppCompatActivity() {
             applyTheme(CoverTheme.APPLE_GLASS, animate = true)
         }
 
-        btnRotate.setOnClickListener { cycleRotation() }
+        btnRotate.setOnClickListener { cycleRotation(animate = true) }
 
         swKeepAwake.setOnCheckedChangeListener { _, checked ->
             PulsePrefs.setKeepAwakeEnabled(this, checked)
@@ -258,7 +258,7 @@ class MainActivity : AppCompatActivity() {
             mainScroll.visibility = View.GONE
             deskFaceView.setBurnInGuardEnabled(PulsePrefs.isBurnInGuardEnabled(this))
             deskFaceView.markUserInteraction()
-            deskFaceView.setRotationDegrees(PulsePrefs.getRotationDegrees(this))
+            deskFaceView.setRotationDegrees(PulsePrefs.getRotationDegrees(this), animate = false)
             controller.systemBarsBehavior =
                 WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
             controller.hide(WindowInsetsCompat.Type.systemBars())
@@ -266,7 +266,7 @@ class MainActivity : AppCompatActivity() {
             deskFaceView.visibility = View.GONE
             mainScroll.visibility = View.VISIBLE
             liveFaceView.setBurnInGuardEnabled(false)
-            liveFaceView.setRotationDegrees(0)
+            liveFaceView.setRotationDegrees(0, animate = false)
             controller.show(WindowInsetsCompat.Type.systemBars())
         }
         applyKeepScreenOn()
@@ -298,19 +298,21 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
-    private fun cycleRotation() {
+    private fun cycleRotation(animate: Boolean = true) {
         val cur = PulsePrefs.getRotationDegrees(this)
         val next = when (cur) {
             0 -> 90
             90 -> 180
+            180 -> 270
             else -> 0
         }
         PulsePrefs.setRotationDegrees(this, next)
         updateRotateButtonLabel()
         if (isCoverDeskMode) {
-            deskFaceView.setRotationDegrees(next)
+            deskFaceView.setRotationDegrees(next, animate = animate)
+        } else {
+            Toast.makeText(this, "外屏方向已切换为 ${next}°", Toast.LENGTH_SHORT).show()
         }
-        Toast.makeText(this, "方向已切换为 ${next}°", Toast.LENGTH_SHORT).show()
     }
 
     private fun updateRotateButtonLabel() {

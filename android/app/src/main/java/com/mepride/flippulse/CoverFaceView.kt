@@ -59,13 +59,14 @@ class CoverFaceView @JvmOverloads constructor(
 
     var onRefreshRequested: (() -> Unit)? = null
     var onThemeToggled: (() -> Unit)? = null
-    var onLongPressRotate: (() -> Unit)? = null
+    var onRotateRequested: (() -> Unit)? = null
 
     private var snapshot: TelemetrySnapshot? = null
     private var error: String = ""
     private var lastSyncMs: Long = 0L
     private var theme: CoverTheme = CoverTheme.NOTHING_DOT
-    private var rotationDeg: Int = 0
+    private var targetRotationDeg: Int = 0
+    private var curRotationDeg: Float = 0f
     private var burnInGuardEnabled: Boolean = false
 
     // Animated ring values (no snapping!)
@@ -101,6 +102,7 @@ class CoverFaceView @JvmOverloads constructor(
     private var metricAnimator: ValueAnimator? = null
     private var spinAnimator: ValueAnimator? = null
     private var themeAnimator: ValueAnimator? = null
+    private var rotateAnimator: ValueAnimator? = null
     private var dimAnimator: ValueAnimator? = null
     private var restAnimator: ValueAnimator? = null
     private var tickerRunning = false
@@ -176,12 +178,16 @@ class CoverFaceView @JvmOverloads constructor(
                     onThemeToggled?.invoke()
                     return true
                 }
+                if (mapped && wasButtonReady && CoverCanvasRenderer.HIT_ROTATE_PILL.contains(cx, cy)) {
+                    onRotateRequested?.invoke()
+                    return true
+                }
                 if (mapped && CoverCanvasRenderer.HIT_SYNC_PILL.contains(cx, cy)) {
                     triggerRefreshSpin()
                     onRefreshRequested?.invoke()
                     return true
                 }
-                // First tap while button was hidden cleanly reveals the button; subsequent tap outside also refreshes
+                // First tap while controls were hidden cleanly reveals them; subsequent tap refreshes
                 if (wasButtonReady) {
                     triggerRefreshSpin()
                     onRefreshRequested?.invoke()
@@ -190,8 +196,8 @@ class CoverFaceView @JvmOverloads constructor(
             }
 
             override fun onLongPress(e: MotionEvent) {
+                // Deliberately only reveals controls (prevents accidental sideways lock on cover screen)
                 revealThemeButtonTemporarily()
-                onLongPressRotate?.invoke()
             }
         }
     )
@@ -305,11 +311,39 @@ class CoverFaceView @JvmOverloads constructor(
         }
     }
 
-    fun setRotationDegrees(deg: Int) {
+    fun setRotationDegrees(deg: Int, animate: Boolean = false) {
         val norm = ((deg % 360) + 360) % 360
-        if (rotationDeg != norm) {
-            rotationDeg = norm
+        if (targetRotationDeg == norm && !animate) {
+            curRotationDeg = norm.toFloat()
             invalidate()
+            return
+        }
+        targetRotationDeg = norm
+        if (!animate) {
+            rotateAnimator?.cancel()
+            curRotationDeg = norm.toFloat()
+            invalidate()
+            return
+        }
+        rotateAnimator?.cancel()
+        val start = ((curRotationDeg % 360f) + 360f) % 360f
+        var delta = norm.toFloat() - start
+        if (delta > 180f) delta -= 360f
+        if (delta < -180f) delta += 360f
+        // Clockwise step when cycling 270 -> 0
+        if (abs(delta) < 0.5f) {
+            curRotationDeg = norm.toFloat()
+            invalidate()
+            return
+        }
+        rotateAnimator = ValueAnimator.ofFloat(start, start + delta).apply {
+            duration = 280L
+            interpolator = FastOutSlowInInterpolator()
+            addUpdateListener {
+                curRotationDeg = ((it.animatedValue as Float % 360f) + 360f) % 360f
+                invalidate()
+            }
+            start()
         }
     }
 
@@ -434,6 +468,7 @@ class CoverFaceView @JvmOverloads constructor(
         metricAnimator?.cancel()
         spinAnimator?.cancel()
         themeAnimator?.cancel()
+        rotateAnimator?.cancel()
         themeButtonAnimator?.cancel()
         dimAnimator?.cancel()
         restAnimator?.cancel()
@@ -480,16 +515,18 @@ class CoverFaceView @JvmOverloads constructor(
 
         val cw = CoverCanvasRenderer.WIDTH.toFloat()
         val ch = CoverCanvasRenderer.HEIGHT.toFloat()
-        val rotatedQuarter = (rotationDeg == 90 || rotationDeg == 270)
-        val effectiveW = if (rotatedQuarter) ch else cw
-        val effectiveH = if (rotatedQuarter) cw else ch
+        val rad = Math.toRadians(curRotationDeg.toDouble())
+        val absCos = abs(cos(rad)).toFloat()
+        val absSin = abs(sin(rad)).toFloat()
+        val effectiveW = cw * absCos + ch * absSin
+        val effectiveH = cw * absSin + ch * absCos
         val baseScale = min(vw / effectiveW, vh / effectiveH)
         val scale = if (burnInGuardEnabled) baseScale * ORBIT_SAFE_SCALE else baseScale
 
         drawMatrix.reset()
         drawMatrix.postTranslate(-cw / 2f, -ch / 2f)
-        if (rotationDeg != 0) {
-            drawMatrix.postRotate(rotationDeg.toFloat())
+        if (abs(curRotationDeg) > 0.01f) {
+            drawMatrix.postRotate(curRotationDeg)
         }
         drawMatrix.postScale(scale, scale)
         val shiftX = if (burnInGuardEnabled) orbitX * baseScale else 0f

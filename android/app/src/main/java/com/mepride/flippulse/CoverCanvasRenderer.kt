@@ -31,9 +31,10 @@ object CoverCanvasRenderer {
     const val WIDTH = 748
     const val HEIGHT = 720
 
-    // Normalized hit boxes in 748 x 720 canvas space (both strictly left of camera cutout x=379)
-    val HIT_SYNC_PILL = RectF(18f, 650f, 206f, 708f)
-    val HIT_THEME_PILL = RectF(218f, 650f, 356f, 708f)
+    // Normalized hit boxes in 748 x 720 canvas space (all strictly left of camera cutout x=379)
+    val HIT_SYNC_PILL = RectF(18f, 650f, 184f, 708f)
+    val HIT_THEME_PILL = RectF(192f, 650f, 306f, 708f)
+    val HIT_ROTATE_PILL = RectF(314f, 650f, 366f, 708f)
 
     data class RenderState(
         val snapshot: TelemetrySnapshot?,
@@ -231,6 +232,36 @@ object CoverCanvasRenderer {
                 canvas.drawPath(path, paint)
             }
         }
+        canvas.restore()
+    }
+
+    internal fun drawRotateGlyph(
+        canvas: Canvas,
+        cx: Float,
+        cy: Float,
+        size: Float,
+        color: Int,
+        paint: Paint,
+        path: Path,
+    ) {
+        canvas.save()
+        canvas.translate(cx, cy)
+        canvas.scale(size / 24f, size / 24f)
+        paint.shader = null
+        paint.maskFilter = null
+        paint.style = Paint.Style.STROKE
+        paint.strokeCap = Paint.Cap.ROUND
+        paint.strokeJoin = Paint.Join.ROUND
+        paint.strokeWidth = 2.1f
+        paint.color = color
+        // Small rotated phone/screen rectangle + curved corner arrow
+        canvas.drawRoundRect(-5.5f, -3.5f, 5.5f, 7.5f, 2f, 2f, paint)
+        path.rewind()
+        path.addArc(-9.5f, -9.5f, 9.5f, 9.5f, -125f, 88f)
+        path.moveTo(4.2f, -10.0f)
+        path.lineTo(6.8f, -6.2f)
+        path.lineTo(2.4f, -5.6f)
+        canvas.drawPath(path, paint)
         canvas.restore()
     }
 
@@ -613,27 +644,30 @@ object CoverCanvasRenderer {
             // Left: Sync pill (tap to refresh)
             drawGlassCard(HIT_SYNC_PILL.left, HIT_SYNC_PILL.top, HIT_SYNC_PILL.right, HIT_SYNC_PILL.bottom, 29f)
             val cy = HIT_SYNC_PILL.centerY()
-            drawPulseDot(46f, cy, if (isOnline) MINT else RED, if (isOnline) state.pulseAlpha else 1f)
-            drawEllipsized(canvas, text, timeText, 66f, cy + 9f, 84f, 25f, INK, medium)
-            drawRefreshGlyph(canvas, 174f, cy, 24f, INK, state.refreshSpinDeg, paint, path)
+            drawPulseDot(40f, cy, if (isOnline) MINT else RED, if (isOnline) state.pulseAlpha else 1f)
+            drawEllipsized(canvas, text, timeText, 56f, cy + 8f, 78f, 23f, INK, medium)
+            drawRefreshGlyph(canvas, 158f, cy, 22f, INK, state.refreshSpinDeg, paint, path)
 
-            // Right of sync pill (strictly left of camera x=379): Auto-hiding Theme switch pill
+            // Right of sync pill (strictly left of camera x=379): Auto-hiding Theme + Rotate pills
             if (state.themeButtonAlpha > 0.02f) {
                 val layer = canvas.saveLayerAlpha(
                     HIT_THEME_PILL.left - 4f,
                     HIT_THEME_PILL.top - 4f,
-                    HIT_THEME_PILL.right + 4f,
-                    HIT_THEME_PILL.bottom + 4f,
+                    HIT_ROTATE_PILL.right + 4f,
+                    HIT_ROTATE_PILL.bottom + 4f,
                     (state.themeButtonAlpha * 255f).roundToInt().coerceIn(0, 255)
                 )
                 drawGlassCard(HIT_THEME_PILL.left, HIT_THEME_PILL.top, HIT_THEME_PILL.right, HIT_THEME_PILL.bottom, 29f)
                 text.typeface = semibold
-                text.textSize = 18f
+                text.textSize = 16f
                 text.color = CYAN
                 text.textAlign = Paint.Align.CENTER
-                text.letterSpacing = 0.06f
-                canvas.drawText("B · GLASS", HIT_THEME_PILL.centerX(), cy + 7f, text)
+                text.letterSpacing = 0.04f
+                canvas.drawText("B · GLASS", HIT_THEME_PILL.centerX(), cy + 6f, text)
                 text.letterSpacing = 0f
+
+                drawGlassCard(HIT_ROTATE_PILL.left, HIT_ROTATE_PILL.top, HIT_ROTATE_PILL.right, HIT_ROTATE_PILL.bottom, 26f)
+                drawRotateGlyph(canvas, HIT_ROTATE_PILL.centerX(), cy, 22f, INK, paint, path)
                 canvas.restoreToCount(layer)
             }
         }
@@ -867,20 +901,20 @@ object CoverCanvasRenderer {
             paint.style = Paint.Style.FILL
             paint.color = if (isOnline) CHALK else RED
             paint.alpha = (255 * state.pulseAlpha).roundToInt().coerceIn(160, 255)
-            canvas.drawCircle(42f, cy, 5.5f, paint)
+            canvas.drawCircle(38f, cy, 5.2f, paint)
             paint.alpha = 255
 
             paint.color = CHALK
-            DotMatrixText.draw(canvas, timeText, 60f, cy - 11f, pitch = 3.4f, dotRadius = 1.45f, paint = paint, charGap = 4.6f)
-            drawRefreshGlyph(canvas, 178f, cy, 22f, CHALK, state.refreshSpinDeg, paint, path)
+            DotMatrixText.draw(canvas, timeText, 54f, cy - 10f, pitch = 3.0f, dotRadius = 1.3f, paint = paint, charGap = 3.8f)
+            drawRefreshGlyph(canvas, 160f, cy, 20f, CHALK, state.refreshSpinDeg, paint, path)
 
-            // Right of sync pill: Auto-hiding Theme switch pill
+            // Right of sync pill: Auto-hiding Theme + Rotate pills
             if (state.themeButtonAlpha > 0.02f) {
                 val layer = canvas.saveLayerAlpha(
                     HIT_THEME_PILL.left - 4f,
                     HIT_THEME_PILL.top - 4f,
-                    HIT_THEME_PILL.right + 4f,
-                    HIT_THEME_PILL.bottom + 4f,
+                    HIT_ROTATE_PILL.right + 4f,
+                    HIT_ROTATE_PILL.bottom + 4f,
                     (state.themeButtonAlpha * 255f).roundToInt().coerceIn(0, 255)
                 )
                 paint.style = Paint.Style.FILL
@@ -892,12 +926,21 @@ object CoverCanvasRenderer {
                 canvas.drawRoundRect(HIT_THEME_PILL, 22f, 22f, paint)
 
                 text.typeface = bold
-                text.textSize = 17f
+                text.textSize = 16f
                 text.color = RED
                 text.textAlign = Paint.Align.CENTER
-                text.letterSpacing = 0.08f
+                text.letterSpacing = 0.06f
                 canvas.drawText("C · DOT", HIT_THEME_PILL.centerX(), cy + 6f, text)
                 text.letterSpacing = 0f
+
+                paint.style = Paint.Style.FILL
+                paint.color = 0xFF171A20.toInt()
+                canvas.drawRoundRect(HIT_ROTATE_PILL, 22f, 22f, paint)
+                paint.style = Paint.Style.STROKE
+                paint.strokeWidth = 1.2f
+                paint.color = HAIRLINE
+                canvas.drawRoundRect(HIT_ROTATE_PILL, 22f, 22f, paint)
+                drawRotateGlyph(canvas, HIT_ROTATE_PILL.centerX(), cy, 21f, CHALK, paint, path)
                 canvas.restoreToCount(layer)
             }
         }
