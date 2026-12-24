@@ -308,9 +308,18 @@ object PulsePrefs {
     fun getLastSyncMs(context: Context): Long =
         getActiveHostState(context)?.lastSyncMs ?: prefs(context).getLong(KEY_LAST_SYNC_MS, 0L)
 
+    fun saveHostLanUrl(context: Context, hostId: String, lanUrl: String) {
+        if (lanUrl.isBlank()) return
+        prefs(context).edit().putString(hostLanKey(hostId), lanUrl.trim().trimEnd('/')).apply()
+    }
+
+    fun getHostLanUrl(context: Context, hostId: String): String =
+        prefs(context).getString(hostLanKey(hostId), "")?.trim().orEmpty()
+
     private fun hostJsonKey(id: String) = "host_json_$id"
     private fun hostErrKey(id: String) = "host_err_$id"
     private fun hostSyncKey(id: String) = "host_sync_$id"
+    private fun hostLanKey(id: String) = "host_lan_$id"
 
     private fun normalizeUrl(raw: String): String {
         val trimmed = raw.trim().trimEnd('/')

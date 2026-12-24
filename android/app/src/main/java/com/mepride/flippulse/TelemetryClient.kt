@@ -25,45 +25,79 @@ object TelemetryClient {
         }
     }
 
-    suspend fun fetchSingleAndCache(context: Context, host: HostConfig): HostState = withContext(Dispatchers.IO) {
-        val baseUrl = host.url.trim().trimEnd('/')
-        if (baseUrl.isBlank()) {
-            val err = "未配置地址"
-            PulsePrefs.saveHostError(context, host.id, err)
-            return@withContext HostState(host, null, err, 0L)
-        }
-
+    private fun httpGetStatus(baseUrl: String, token: String, timeoutMs: Int): Pair<Int, String> {
         var conn: HttpURLConnection? = null
         try {
             val endpoint = URL("$baseUrl/api/status")
             conn = (endpoint.openConnection() as HttpURLConnection).apply {
                 requestMethod = "GET"
-                connectTimeout = 3500
-                readTimeout = 3500
+                connectTimeout = timeoutMs
+                readTimeout = timeoutMs
                 useCaches = false
-                if (host.token.isNotBlank()) {
-                    setRequestProperty("Authorization", "Bearer ${host.token}")
+                if (token.isNotBlank()) {
+                    setRequestProperty("Authorization", "Bearer $token")
                 }
             }
             val code = conn.responseCode
             if (code !in 200..299) {
-                val err = "HTTP $code"
-                PulsePrefs.saveHostError(context, host.id, err)
-                val cached = PulsePrefs.getHostStates(context).firstOrNull { it.config.id == host.id }
-                return@withContext HostState(host, cached?.snapshot, err, cached?.lastSyncMs ?: 0L)
+                return code to ""
             }
             val body = BufferedReader(InputStreamReader(conn.inputStream)).use { it.readText() }
-            val snapshot = TelemetrySnapshot.fromJson(body)
-            PulsePrefs.saveHostSuccess(context, host.id, body)
-            HostState(host, snapshot, "", System.currentTimeMillis())
-        } catch (e: Exception) {
-            val err = e.message?.take(50) ?: e.javaClass.simpleName
-            PulsePrefs.saveHostError(context, host.id, err)
-            val cached = PulsePrefs.getHostStates(context).firstOrNull { it.config.id == host.id }
-            HostState(host, cached?.snapshot, err, cached?.lastSyncMs ?: 0L)
+            return code to body
         } finally {
             conn?.disconnect()
         }
+    }
+
+    private fun buildLanUrl(primaryUrl: String, lanIp: String): String {
+        if (lanIp.isBlank()) return ""
+        val parsed = runCatching { URL(primaryUrl) }.getOrNull()
+        val scheme = parsed?.protocol ?: "http"
+        val port = if (parsed != null && parsed.port > 0) parsed.port else 9847
+        return "$scheme://$lanIp:$port"
+    }
+
+    suspend fun fetchSingleAndCache(context: Context, host: HostConfig): HostState = withContext(Dispatchers.IO) {
+        val primaryUrl = host.url.trim().trimEnd('/')
+        if (primaryUrl.isBlank()) {
+            val err = "未配置地址"
+            PulsePrefs.saveHostError(context, host.id, err)
+            return@withContext HostState(host, null, err, 0L)
+        }
+
+        val candidates = buildList {
+            add(primaryUrl to 2500)
+            val lanFallback = PulsePrefs.getHostLanUrl(context, host.id)
+            if (lanFallback.isNotBlank() && !lanFallback.equals(primaryUrl, ignoreCase = true)) {
+                add(lanFallback to 1500)
+            }
+        }
+
+        var lastError = ""
+        for ((baseUrl, timeoutMs) in candidates) {
+            try {
+                val (code, body) = httpGetStatus(baseUrl, host.token, timeoutMs)
+                if (code !in 200..299) {
+                    lastError = "HTTP $code"
+                    continue
+                }
+                val snapshot = TelemetrySnapshot.fromJson(body)
+                PulsePrefs.saveHostSuccess(context, host.id, body)
+                if (snapshot.lanIp.isNotBlank()) {
+                    val discoveredLan = buildLanUrl(primaryUrl, snapshot.lanIp)
+                    if (discoveredLan.isNotBlank()) {
+                        PulsePrefs.saveHostLanUrl(context, host.id, discoveredLan)
+                    }
+                }
+                return@withContext HostState(host, snapshot, "", System.currentTimeMillis())
+            } catch (e: Exception) {
+                lastError = e.message?.take(50) ?: e.javaClass.simpleName
+            }
+        }
+
+        PulsePrefs.saveHostError(context, host.id, lastError.ifBlank { "连接失败" })
+        val cached = PulsePrefs.getHostStates(context).firstOrNull { it.config.id == host.id }
+        HostState(host, cached?.snapshot, lastError.ifBlank { "连接失败" }, cached?.lastSyncMs ?: 0L)
     }
 
     suspend fun fetchAndCache(context: Context): Result<TelemetrySnapshot> {

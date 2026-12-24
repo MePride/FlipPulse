@@ -67,6 +67,25 @@ def detect_tailscale_ip() -> str:
     return ""
 
 
+def detect_lan_ip() -> str:
+    """Best-effort local RFC1918 LAN IPv4 for automatic fallback when Tailscale VPN is paused."""
+    for iface in ("en0", "en1"):
+        ip = run_cmd(["/usr/sbin/ipconfig", "getifaddr", iface], timeout=1.0)
+        if re.match(r"^(?:192\.168\.|10\.|172\.(?:1[6-9]|2\d|3[01])\.)", ip):
+            return ip
+    try:
+        s = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
+        s.settimeout(0.5)
+        s.connect(("192.168.1.1", 80))
+        ip = s.getsockname()[0]
+        s.close()
+        if re.match(r"^(?:192\.168\.|10\.|172\.(?:1[6-9]|2\d|3[01])\.)", ip):
+            return ip
+    except Exception:
+        pass
+    return ""
+
+
 def format_duration_short(seconds: int) -> str:
     if seconds <= 0:
         return "soon"
@@ -719,6 +738,7 @@ class TelemetryCollector:
             "host": {
                 "name": self._hostname,
                 "tailscale_ip": self._tailscale_ip,
+                "lan_ip": detect_lan_ip(),
                 "uptime_sec": collect_uptime_sec(),
             },
             "memory": memory,
