@@ -261,7 +261,67 @@ def collect_uptime_sec() -> int:
     return 0
 
 
+class _KernelCpuSampler:
+    """Zero-subprocess kernel CPU% sampler (Mach host_statistics on macOS, /proc/stat on Linux)."""
+
+    def __init__(self) -> None:
+        self._prev: tuple[int, int] | None = None
+        self._last_pct: float | None = None
+        self._libc = None
+        if sys.platform == "darwin":
+            try:
+                libc = ctypes.CDLL("/usr/lib/libSystem.B.dylib")
+                libc.mach_host_self.restype = ctypes.c_uint
+                self._libc = libc
+            except Exception:
+                self._libc = None
+
+    def _read_busy_total(self) -> tuple[int, int] | None:
+        if sys.platform == "darwin" and self._libc is not None:
+            try:
+                arr = (ctypes.c_uint * 4)()
+                cnt = ctypes.c_uint(4)  # HOST_CPU_LOAD_INFO_COUNT
+                kr = self._libc.host_statistics(self._libc.mach_host_self(), 3, ctypes.byref(arr), ctypes.byref(cnt))
+                if kr == 0:
+                    user, system, idle, nice = int(arr[0]), int(arr[1]), int(arr[2]), int(arr[3])
+                    busy = user + system + nice
+                    total = busy + idle
+                    return busy, total
+            except Exception:
+                return None
+        elif sys.platform.startswith("linux"):
+            try:
+                first = Path("/proc/stat").read_text(encoding="utf-8").splitlines()[0].split()
+                if first and first[0] == "cpu":
+                    vals = [int(v) for v in first[1:9]]
+                    idle = vals[3] + (vals[4] if len(vals) > 4 else 0)
+                    total = sum(vals)
+                    return max(0, total - idle), total
+            except Exception:
+                return None
+        return None
+
+    def sample(self) -> float | None:
+        cur = self._read_busy_total()
+        if cur is None:
+            return self._last_pct
+        if self._prev is None:
+            self._prev = cur
+            return self._last_pct
+        d_busy = cur[0] - self._prev[0]
+        d_total = cur[1] - self._prev[1]
+        self._prev = cur
+        if d_total > 0:
+            self._last_pct = round(max(0.0, min(100.0, (d_busy / d_total) * 100.0)), 1)
+        return self._last_pct
+
+
+_CPU_SAMPLER = _KernelCpuSampler()
+_LAST_FOCUSED_PROCS: dict[str, dict[str, Any]] | None = None
+
+
 def collect_cpu_and_proc_counts() -> tuple[dict[str, Any], dict[str, dict[str, Any]]]:
+    global _LAST_FOCUSED_PROCS
     cores = os.cpu_count() or 1
     if sys.platform.startswith("linux"):
         try:
@@ -278,7 +338,9 @@ def collect_cpu_and_proc_counts() -> tuple[dict[str, Any], dict[str, dict[str, A
         load_5m = float(loads[1]) if len(loads) > 1 else 0.0
         load_15m = float(loads[2]) if len(loads) > 2 else 0.0
 
-    ps_out = "" if sys.platform == "win32" else run_cmd(["ps", "-axo", "pid=,pcpu=,rss=,args="], timeout=2.5)
+    kernel_cpu = _CPU_SAMPLER.sample()
+
+    ps_out = "" if sys.platform == "win32" else run_cmd(["ps", "-axo", "pid=,pcpu=,rss=,args="], timeout=4.0)
     total_cpu = 0.0
     focused: dict[str, dict[str, Any]] = {
         "antigravity": {"count": 0, "cpu": 0.0, "mem_mb": 0.0},
@@ -287,38 +349,44 @@ def collect_cpu_and_proc_counts() -> tuple[dict[str, Any], dict[str, dict[str, A
         "rex": {"count": 0, "cpu": 0.0, "mem_mb": 0.0},
     }
 
-    for line in ps_out.splitlines():
-        parts = line.strip().split(None, 3)
-        if len(parts) < 4:
-            continue
-        _, cpu_s, rss_s, args = parts
-        try:
-            cpu = float(cpu_s)
-            rss_kb = int(rss_s)
-        except ValueError:
-            continue
-        total_cpu += cpu
-        if "flippulse_agent.py" in args or "Crashpad" in args:
-            continue
+    if ps_out:
+        for line in ps_out.splitlines():
+            parts = line.strip().split(None, 3)
+            if len(parts) < 4:
+                continue
+            _, cpu_s, rss_s, args = parts
+            try:
+                cpu = float(cpu_s)
+                rss_kb = int(rss_s)
+            except ValueError:
+                continue
+            total_cpu += cpu
+            if "flippulse_agent.py" in args or "Crashpad" in args:
+                continue
 
-        key = None
-        if re.search(r"\bantigravity\b|/agy(?:\s|$)", args):
-            key = "antigravity"
-        elif re.search(r"/codex(?:-code-mode-host)?\b|\bcodex\s+(?:app-server|exec)\b", args):
-            key = "codex"
-        elif re.search(r"/Claude\.app/Contents/MacOS/Claude\b|(?:^|/|\s)claude(?:\s|$)", args) and "Helper" not in args:
-            key = "claude"
-        elif re.search(r"/Rex\.app/Contents/MacOS/Rex\b|\brex server run\b", args):
-            key = "rex"
+            key = None
+            if re.search(r"\bantigravity\b|/agy(?:\s|$)", args):
+                key = "antigravity"
+            elif re.search(r"/codex(?:-code-mode-host)?\b|\bcodex\s+(?:app-server|exec)\b", args):
+                key = "codex"
+            elif re.search(r"/Claude\.app/Contents/MacOS/Claude\b|(?:^|/|\s)claude(?:\s|$)", args) and "Helper" not in args:
+                key = "claude"
+            elif re.search(r"/Rex\.app/Contents/MacOS/Rex\b|\brex server run\b", args):
+                key = "rex"
 
-        if key:
-            focused[key]["count"] += 1
-            focused[key]["cpu"] += cpu
-            focused[key]["mem_mb"] += rss_kb / 1024.0
+            if key:
+                focused[key]["count"] += 1
+                focused[key]["cpu"] += cpu
+                focused[key]["mem_mb"] += rss_kb / 1024.0
+        _LAST_FOCUSED_PROCS = focused
+    elif _LAST_FOCUSED_PROCS is not None:
+        focused = {k: dict(v) for k, v in _LAST_FOCUSED_PROCS.items()}
+
+    usage_pct = kernel_cpu if kernel_cpu is not None else round(min(100.0, total_cpu / cores), 1)
 
     cpu_info = {
         "cores": cores,
-        "usage_percent": round(min(100.0, total_cpu / cores), 1),
+        "usage_percent": usage_pct,
         "load_1m": round(load_1m, 2),
         "load_5m": round(load_5m, 2),
         "load_15m": round(load_15m, 2),
