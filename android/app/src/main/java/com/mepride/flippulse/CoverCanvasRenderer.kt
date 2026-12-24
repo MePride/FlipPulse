@@ -48,6 +48,8 @@ object CoverCanvasRenderer {
         val pulseAlpha: Float = 1f,
         val refreshSpinDeg: Float = 0f,
         val themeButtonAlpha: Float = 1f,
+        val hosts: List<HostState> = emptyList(),
+        val activeHostId: String = "",
     )
 
     private val clock = DateTimeFormatter.ofPattern("HH:mm", Locale.US)
@@ -61,8 +63,10 @@ object CoverCanvasRenderer {
         snapshot: TelemetrySnapshot?,
         error: String = "",
         lastSyncMs: Long = 0L,
-        theme: CoverTheme = CoverTheme.APPLE_GLASS,
+        theme: CoverTheme = CoverTheme.NOTHING_DOT,
         rotationDegrees: Int = 0,
+        hosts: List<HostState> = emptyList(),
+        activeHostId: String = "",
     ): Bitmap {
         val state = RenderState(
             snapshot = snapshot,
@@ -73,6 +77,8 @@ object CoverCanvasRenderer {
             animCpuPct = snapshot?.cpuUsagePercent?.toFloat()?.coerceIn(0f, 100f) ?: 0f,
             animDiskPct = snapshot?.diskUsedPercent?.toFloat()?.coerceIn(0f, 100f) ?: 0f,
             animCodexPct = snapshot?.quotaById("codex")?.remainingPercent?.toFloat()?.coerceIn(0f, 100f) ?: 0f,
+            hosts = hosts,
+            activeHostId = activeHostId,
         )
         val bmp = Bitmap.createBitmap(WIDTH, HEIGHT, Bitmap.Config.ARGB_8888)
         bmp.density = Bitmap.DENSITY_NONE
@@ -101,7 +107,8 @@ object CoverCanvasRenderer {
         } else "--:--"
 
         val isOnline = state.snapshot != null && state.error.isBlank()
-        val hostLabel = cleanHostName(state.snapshot?.hostName)
+        val activeHost = state.hosts.firstOrNull { it.config.id == state.activeHostId }
+        val hostLabel = activeHost?.shortName ?: cleanHostName(state.snapshot?.hostName)
 
         // Hard clip: main region strictly y=[0..638], footer strictly x=[0..366], camera Rect(379,654,748,720) untouched!
         when (state.theme) {
@@ -386,9 +393,14 @@ object CoverCanvasRenderer {
         private val AMBER = 0xFFF59E0B.toInt()
         private val RED = 0xFFEF4444.toInt()
 
+        private val multi: Boolean get() = state.hosts.size >= 2
+
         fun drawAll() {
             canvas.save()
             canvas.clipRect(0, 0, WIDTH, 638)
+            if (multi) {
+                FleetTopBar.draw(canvas, state, paint, text)
+            }
             drawTopBentoCard()
             drawQuotaBentoRow()
             drawSessionsBentoCard()
@@ -424,53 +436,65 @@ object CoverCanvasRenderer {
         }
 
         private fun drawTopBentoCard() {
-            drawGlassCard(18f, 16f, 730f, 240f, 34f)
+            val cardTop = if (multi) 88f else 16f
+            val cardBot = if (multi) 274f else 240f
+            drawGlassCard(18f, cardTop, 730f, cardBot, if (multi) 28f else 34f)
 
             val ramColor = when {
                 state.animRamPct >= 92f -> RED
                 state.animRamPct >= 85f -> AMBER
                 else -> CYAN
             }
-            val cx = 148f
-            val cy = 128f
-            drawSquircleGauge(cx, cy, 88f, 34f, state.animRamPct, ramColor, 14.5f)
-            drawSquircleGauge(cx, cy, 65f, 23f, state.animCpuPct, MINT, 14.5f)
-            drawSquircleGauge(cx, cy, 42f, 13f, state.animDiskPct, VIOLET, 14.5f)
+            val cx = if (multi) 136f else 148f
+            val cy = (cardTop + cardBot) / 2f
+            val scale = if (multi) 0.82f else 1f
+            val sw = if (multi) 12.2f else 14.5f
+            drawSquircleGauge(cx, cy, 88f * scale, 34f * scale, state.animRamPct, ramColor, sw)
+            drawSquircleGauge(cx, cy, 65f * scale, 23f * scale, state.animCpuPct, MINT, sw)
+            drawSquircleGauge(cx, cy, 42f * scale, 13f * scale, state.animDiskPct, VIOLET, sw)
 
             // Crisp pulse waveform in center
             path.rewind()
-            path.moveTo(cx - 21f, cy + 1f)
-            path.lineTo(cx - 12f, cy + 1f)
-            path.lineTo(cx - 6f, cy - 13f)
-            path.lineTo(cx + 3f, cy + 14f)
-            path.lineTo(cx + 10f, cy - 5f)
-            path.lineTo(cx + 14f, cy + 1f)
-            path.lineTo(cx + 21f, cy + 1f)
+            path.moveTo(cx - 21f * scale, cy + 1f)
+            path.lineTo(cx - 12f * scale, cy + 1f)
+            path.lineTo(cx - 6f * scale, cy - 13f * scale)
+            path.lineTo(cx + 3f * scale, cy + 14f * scale)
+            path.lineTo(cx + 10f * scale, cy - 5f * scale)
+            path.lineTo(cx + 14f * scale, cy + 1f)
+            path.lineTo(cx + 21f * scale, cy + 1f)
             paint.style = Paint.Style.STROKE
-            paint.strokeWidth = 3.6f
+            paint.strokeWidth = if (multi) 3.0f else 3.6f
             paint.color = INK
             canvas.drawPath(path, paint)
 
             // Right telemetry stack (faithful to Concept B)
             val snap = state.snapshot
-            drawEllipsized(canvas, text, hostLabel, 294f, 84f, 412f, 46f, INK, bold)
+            val tx = if (multi) 268f else 294f
+            val tw = if (multi) 440f else 412f
+            val titleY = if (multi) 138f else 84f
+            val titleSize = if (multi) 38f else 46f
+            val rowSize = if (multi) 26f else 30f
+            val rowGap = if (multi) 36f else 42f
+            val row1Y = if (multi) 180f else 132f
+
+            drawEllipsized(canvas, text, hostLabel, tx, titleY, tw, titleSize, INK, bold)
 
             val ramLine = if (snap != null && snap.memTotalGb > 0.0) {
                 String.format(Locale.US, "RAM  %.1f / %.0fG", snap.memUsedGb, snap.memTotalGb)
             } else {
                 "RAM  -- / --G"
             }
-            drawEllipsized(canvas, text, ramLine, 294f, 132f, 412f, 30f, ramColor, semibold)
+            drawEllipsized(canvas, text, ramLine, tx, row1Y, tw, rowSize, ramColor, semibold)
 
             val cpuLine = if (snap != null) {
                 String.format(Locale.US, "CPU  %d%%", state.animCpuPct.roundToInt())
             } else "CPU  --%"
-            drawEllipsized(canvas, text, cpuLine, 294f, 174f, 412f, 30f, MINT, semibold)
+            drawEllipsized(canvas, text, cpuLine, tx, row1Y + rowGap, tw, rowSize, MINT, semibold)
 
             val diskLine = if (snap?.diskUsedPercent != null) {
                 String.format(Locale.US, "DISK %d%%", state.animDiskPct.roundToInt())
             } else "DISK --%"
-            drawEllipsized(canvas, text, diskLine, 294f, 216f, 412f, 30f, VIOLET, semibold)
+            drawEllipsized(canvas, text, diskLine, tx, row1Y + rowGap * 2f, tw, rowSize, VIOLET, semibold)
         }
 
         private fun drawSquircleGauge(
@@ -507,8 +531,8 @@ object CoverCanvasRenderer {
         }
 
         private fun drawQuotaBentoRow() {
-            val top = 256f
-            val bottom = 424f
+            val top = if (multi) 286f else 256f
+            val bottom = if (multi) 422f else 424f
             val cardW = 228f
             val gap = 14f
             val snap = state.snapshot
@@ -522,7 +546,7 @@ object CoverCanvasRenderer {
             for ((x, id, brand) in specs) {
                 val right = x + cardW
                 val cx = x + cardW / 2f
-                drawGlassCard(x, top, right, bottom, 28f)
+                drawGlassCard(x, top, right, bottom, if (multi) 24f else 28f)
 
                 val q = snap?.quotaById(id)
                 val iconColor = when (brand) {
@@ -531,7 +555,8 @@ object CoverCanvasRenderer {
                     Brand.CLAUDE -> 0xFFEDE9FE.toInt()
                     Brand.TERMINAL -> SUB
                 }
-                drawBrandIcon(canvas, brand, cx - 23f, top + 18f, 46f, iconColor, paint, path)
+                val iconSize = if (multi) 36f else 46f
+                drawBrandIcon(canvas, brand, cx - iconSize / 2f, top + (if (multi) 12f else 18f), iconSize, iconColor, paint, path)
 
                 val label = when (brand) {
                     Brand.ANTIGRAVITY -> "Antigravity"
@@ -540,10 +565,10 @@ object CoverCanvasRenderer {
                     Brand.TERMINAL -> "Rex"
                 }
                 text.typeface = semibold
-                text.textSize = 24f
+                text.textSize = if (multi) 21f else 24f
                 text.color = INK
                 text.textAlign = Paint.Align.CENTER
-                canvas.drawText(label, cx, top + 102f, text)
+                canvas.drawText(label, cx, top + (if (multi) 76f else 102f), text)
 
                 val remPct = if (id == "codex" && q?.remainingPercent != null) {
                     state.animCodexPct.toDouble()
@@ -553,27 +578,28 @@ object CoverCanvasRenderer {
 
                 if (remPct != null) {
                     val pctText = "${remPct.roundToInt()}%"
-                    drawEllipsized(canvas, text, pctText, x + 18f, top + 136f, 70f, 22f, INK, semibold)
+                    val barBaseline = top + (if (multi) 104f else 136f)
+                    drawEllipsized(canvas, text, pctText, x + 18f, barBaseline, 70f, if (multi) 19f else 22f, INK, semibold)
 
-                    val barL = x + 84f
+                    val barL = x + 80f
                     val barR = right - 18f
-                    val barT = top + 122f
-                    val barB = top + 134f
+                    val barT = barBaseline - 13f
+                    val barB = barBaseline - 2f
                     paint.style = Paint.Style.FILL
                     paint.color = 0xFF232C3C.toInt()
-                    canvas.drawRoundRect(barL, barT, barR, barB, 6f, 6f, paint)
+                    canvas.drawRoundRect(barL, barT, barR, barB, 5.5f, 5.5f, paint)
                     val fillW = (barR - barL) * (remPct.toFloat().coerceIn(0f, 100f) / 100f)
                     if (fillW > 2f) {
                         paint.color = CYAN
-                        canvas.drawRoundRect(barL, barT, barL + fillW, barB, 6f, 6f, paint)
+                        canvas.drawRoundRect(barL, barT, barL + fillW, barB, 5.5f, 5.5f, paint)
                     }
 
                     val sub = q?.subLabel.orEmpty().ifBlank { "left" }
                     text.typeface = medium
-                    text.textSize = 19f
+                    text.textSize = if (multi) 16.5f else 19f
                     text.color = SUB
                     text.textAlign = Paint.Align.CENTER
-                    canvas.drawText(sub, cx, top + 158f, text)
+                    canvas.drawText(sub, cx, top + (if (multi) 126f else 158f), text)
                 } else {
                     val isActive = q?.status == "active" || (q?.activeCount ?: 0) > 0
                     val statusText = when {
@@ -582,37 +608,37 @@ object CoverCanvasRenderer {
                         else -> "IDLE"
                     }
                     text.typeface = semibold
-                    text.textSize = 22f
+                    text.textSize = if (multi) 20f else 22f
                     text.color = if (isActive) MINT else SUB
                     text.textAlign = Paint.Align.CENTER
                     text.letterSpacing = 0.06f
-                    canvas.drawText(statusText, cx, top + 138f, text)
+                    canvas.drawText(statusText, cx, top + (if (multi) 110f else 138f), text)
                     text.letterSpacing = 0f
                 }
             }
         }
 
         private fun drawSessionsBentoCard() {
-            val top = 440f
-            val bottom = 632f
-            drawGlassCard(18f, top, 730f, bottom, 28f)
+            val top = if (multi) 434f else 440f
+            val bottom = 634f
+            drawGlassCard(18f, top, 730f, bottom, if (multi) 24f else 28f)
 
-            drawEllipsized(canvas, text, "SESSIONS", 42f, top + 38f, 200f, 20f, SUB, semibold, tracking = 0.08f)
+            drawEllipsized(canvas, text, "SESSIONS", 42f, top + 34f, 200f, 19f, SUB, semibold, tracking = 0.08f)
 
             val sessions = state.snapshot?.sessions.orEmpty()
             if (sessions.isEmpty()) {
                 drawEllipsized(
                     canvas, text,
-                    if (state.snapshot == null) "Waiting for Mac daemon..." else "No active sessions",
-                    42f, top + 106f, 640f, 24f, SUB, medium
+                    if (state.snapshot == null) "Waiting for daemon..." else "No active sessions",
+                    42f, top + 104f, 640f, 24f, SUB, medium
                 )
                 return
             }
 
-            val rowHeight = 47f
+            val rowHeight = if (multi) 46f else 47f
             for (i in 0 until minOf(3, sessions.size)) {
                 val s = sessions[i]
-                val rowCenterY = top + 72f + i * rowHeight
+                val rowCenterY = top + (if (multi) 68f else 72f) + i * rowHeight
 
                 if (i > 0) {
                     paint.style = Paint.Style.STROKE
@@ -707,9 +733,14 @@ object CoverCanvasRenderer {
         private val MUTED = 0xFF8B929E.toInt()
         private val RED = 0xFFFF2B2B.toInt()
 
+        private val multi: Boolean get() = state.hosts.size >= 2
+
         fun drawAll() {
             canvas.save()
             canvas.clipRect(0, 0, WIDTH, 638)
+            if (multi) {
+                FleetTopBar.draw(canvas, state, paint, text)
+            }
             drawTopDotSection()
             drawMiddleSwissStrip()
             drawSessionsSection()
@@ -722,17 +753,28 @@ object CoverCanvasRenderer {
         }
 
         private fun drawTopDotSection() {
-            val cx = 148f
-            val cy = 132f
-            drawDotSquircle(cx, cy, 102f, 38f, 48, state.animRamPct, CHALK, 5.4f)
-            drawDotSquircle(cx, cy, 75f, 26f, 36, state.animCpuPct, RED, 5.2f)
-            drawDotSquircle(cx, cy, 48f, 15f, 24, state.animDiskPct, 0xFF9CA3AF.toInt(), 4.8f)
+            val cx = if (multi) 132f else 148f
+            val cy = if (multi) 182f else 132f
+            if (multi) {
+                drawDotSquircle(cx, cy, 82f, 30f, 44, state.animRamPct, CHALK, 4.4f)
+                drawDotSquircle(cx, cy, 60f, 21f, 34, state.animCpuPct, RED, 4.2f)
+                drawDotSquircle(cx, cy, 38f, 12f, 22, state.animDiskPct, 0xFF9CA3AF.toInt(), 3.9f)
+            } else {
+                drawDotSquircle(cx, cy, 102f, 38f, 48, state.animRamPct, CHALK, 5.4f)
+                drawDotSquircle(cx, cy, 75f, 26f, 36, state.animCpuPct, RED, 5.2f)
+                drawDotSquircle(cx, cy, 48f, 15f, 24, state.animDiskPct, 0xFF9CA3AF.toInt(), 4.8f)
+            }
 
-            // Right: Authentic Dot-Matrix MAC STUDIO + values
+            // Right: Authentic Dot-Matrix host title + values
             paint.style = Paint.Style.FILL
             paint.color = CHALK
             val hostShort = hostLabel.take(11)
-            DotMatrixText.draw(canvas, hostShort, 304f, 24f, pitch = 6.2f, dotRadius = 2.4f, paint = paint, charGap = 9.0f)
+            val tx = if (multi) 268f else 304f
+            if (multi) {
+                DotMatrixText.draw(canvas, hostShort, tx, 98f, pitch = 5.4f, dotRadius = 2.15f, paint = paint, charGap = 7.6f)
+            } else {
+                DotMatrixText.draw(canvas, hostShort, tx, 24f, pitch = 6.2f, dotRadius = 2.4f, paint = paint, charGap = 9.0f)
+            }
 
             val snap = state.snapshot
             val ramVal = if (snap != null && snap.memTotalGb > 0.0) {
@@ -741,19 +783,34 @@ object CoverCanvasRenderer {
             val cpuVal = if (snap != null) "${state.animCpuPct.roundToInt()}%" else "--%"
             val diskVal = if (snap?.diskUsedPercent != null) "${state.animDiskPct.roundToInt()}%" else "--%"
 
-            drawMetricRow("RAM", ramVal, 104f)
-            drawMetricRow("CPU", cpuVal, 156f)
-            drawMetricRow("DISK", diskVal, 208f)
+            if (multi) {
+                drawMetricRow("RAM", ramVal, 156f, tx, 4.0f, 1.7f, 5.4f, 24f)
+                drawMetricRow("CPU", cpuVal, 196f, tx, 4.0f, 1.7f, 5.4f, 24f)
+                drawMetricRow("DISK", diskVal, 236f, tx, 4.0f, 1.7f, 5.4f, 24f)
+            } else {
+                drawMetricRow("RAM", ramVal, 104f, tx, 4.6f, 1.95f, 6.5f, 28f)
+                drawMetricRow("CPU", cpuVal, 156f, tx, 4.6f, 1.95f, 6.5f, 28f)
+                drawMetricRow("DISK", diskVal, 208f, tx, 4.6f, 1.95f, 6.5f, 28f)
+            }
         }
 
-        private fun drawMetricRow(label: String, value: String, topY: Float) {
-            drawEllipsized(canvas, text, label, 304f, topY + 26f, 120f, 28f, CHALK, bold, tracking = 0.04f)
+        private fun drawMetricRow(
+            label: String,
+            value: String,
+            topY: Float,
+            tx: Float,
+            pitch: Float,
+            dotR: Float,
+            charGap: Float,
+            labelSize: Float,
+        ) {
+            drawEllipsized(canvas, text, label, tx, topY + labelSize * 0.92f, 120f, labelSize, CHALK, bold, tracking = 0.04f)
             paint.style = Paint.Style.FILL
             paint.color = CHALK
             DotMatrixText.draw(
                 canvas, value, 720f, topY,
-                pitch = 4.6f, dotRadius = 1.95f, paint = paint,
-                alignRight = true, charGap = 6.5f
+                pitch = pitch, dotRadius = dotR, paint = paint,
+                alignRight = true, charGap = charGap
             )
         }
 
@@ -783,26 +840,38 @@ object CoverCanvasRenderer {
         }
 
         private fun drawMiddleSwissStrip() {
-            val top = 266f
-            val bottom = 396f
+            val top = if (multi) 284f else 266f
+            val bottom = if (multi) 402f else 396f
+            val left = if (multi) 16f else 0f
+            val right = if (multi) 732f else WIDTH.toFloat()
+            val stripW = right - left
+            val colW = stripW / 3f
+
             paint.style = Paint.Style.FILL
             paint.color = ZINC_BG
-            canvas.drawRect(0f, top, WIDTH.toFloat(), bottom, paint)
+            if (multi) {
+                canvas.drawRoundRect(left, top, right, bottom, 18f, 18f, paint)
+            } else {
+                canvas.drawRect(left, top, right, bottom, paint)
+            }
 
             paint.style = Paint.Style.STROKE
             paint.strokeWidth = 1.2f
             paint.color = HAIRLINE
-            canvas.drawLine(0f, top, WIDTH.toFloat(), top, paint)
-            canvas.drawLine(0f, bottom, WIDTH.toFloat(), bottom, paint)
-            val colW = WIDTH / 3f
-            canvas.drawLine(colW, top, colW, bottom, paint)
-            canvas.drawLine(colW * 2f, top, colW * 2f, bottom, paint)
+            if (multi) {
+                canvas.drawRoundRect(left, top, right, bottom, 18f, 18f, paint)
+            } else {
+                canvas.drawLine(left, top, right, top, paint)
+                canvas.drawLine(left, bottom, right, bottom, paint)
+            }
+            canvas.drawLine(left + colW, top, left + colW, bottom, paint)
+            canvas.drawLine(left + colW * 2f, top, left + colW * 2f, bottom, paint)
 
             val snap = state.snapshot
             val cells = listOf(
-                Triple(0f, "antigravity", Brand.ANTIGRAVITY),
-                Triple(colW, "codex", Brand.CODEX),
-                Triple(colW * 2f, "claude", Brand.CLAUDE),
+                Triple(left, "antigravity", Brand.ANTIGRAVITY),
+                Triple(left + colW, "codex", Brand.CODEX),
+                Triple(left + colW * 2f, "claude", Brand.CLAUDE),
             )
 
             for ((x, id, brand) in cells) {
@@ -820,34 +889,35 @@ object CoverCanvasRenderer {
                     q?.remainingPercent
                 }
 
-                drawBrandIcon(canvas, brand, x + 18f, top + 28f, 44f, CHALK, paint, path, monochromeStyle = true)
-                drawEllipsized(canvas, text, label, x + 74f, top + 52f, colW - 84f, 23f, CHALK, bold)
+                drawBrandIcon(canvas, brand, x + 16f, top + (if (multi) 22f else 28f), 42f, CHALK, paint, path, monochromeStyle = true)
+                drawEllipsized(canvas, text, label, x + 70f, top + (if (multi) 46f else 52f), colW - 80f, 22f, CHALK, bold)
 
                 if (remPct != null) {
-                    drawEllipsized(canvas, text, "${remPct.roundToInt()}%", x + 74f, top + 82f, 80f, 22f, MUTED, medium)
+                    drawEllipsized(canvas, text, "${remPct.roundToInt()}%", x + 70f, top + (if (multi) 74f else 82f), 80f, 21f, MUTED, medium)
 
                     // Signature red dot-matrix progress bar + balance
                     val dotTotal = 12
                     val lit = ((remPct / 100.0) * dotTotal).roundToInt().coerceIn(0, dotTotal)
+                    val dotY = top + (if (multi) 98f else 109f)
                     paint.style = Paint.Style.FILL
                     for (d in 0 until dotTotal) {
                         paint.color = if (d < lit) RED else 0xFF3A3F4B.toInt()
-                        canvas.drawCircle(x + 24f + d * 12.5f, top + 109f, 4.0f, paint)
+                        canvas.drawCircle(x + 22f + d * 12.0f, dotY, 3.8f, paint)
                     }
                     val sub = q?.subLabel.orEmpty().substringAfter("·").trim().ifBlank { q?.subLabel.orEmpty() }
                     if (sub.isNotBlank()) {
-                        drawEllipsized(canvas, text, sub, x + colW - 14f, top + 115f, 68f, 19f, CHALK, medium, right = true)
+                        drawEllipsized(canvas, text, sub, x + colW - 12f, dotY + 6f, 66f, 18f, CHALK, medium, right = true)
                     }
                 } else {
                     val isActive = q?.status == "active" || (q?.activeCount ?: 0) > 0
                     val tag = if (isActive) "RUN" else "IDLE"
-                    drawEllipsized(canvas, text, tag, x + 74f, top + 82f, 90f, 21f, if (isActive) CHALK else MUTED, medium, tracking = 0.08f)
+                    drawEllipsized(canvas, text, tag, x + 70f, top + (if (multi) 74f else 82f), 90f, 20f, if (isActive) CHALK else MUTED, medium, tracking = 0.08f)
                 }
             }
         }
 
         private fun drawSessionsSection() {
-            val headerY = 434f
+            val headerY = if (multi) 432f else 434f
             drawEllipsized(canvas, text, "SESSIONS", 24f, headerY, 220f, 19f, CHALK, bold, tracking = 0.22f)
 
             val sessions = state.snapshot?.sessions.orEmpty()
@@ -856,10 +926,11 @@ object CoverCanvasRenderer {
                 return
             }
 
-            val rowH = 58f
+            val rowH = if (multi) 54f else 58f
+            val firstRowY = if (multi) 474f else 480f
             for (i in 0 until minOf(3, sessions.size)) {
                 val s = sessions[i]
-                val rowCenterY = 480f + i * rowH
+                val rowCenterY = firstRowY + i * rowH
 
                 if (i > 0) {
                     paint.style = Paint.Style.STROKE

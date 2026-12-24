@@ -4,15 +4,19 @@ import android.Manifest
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.content.res.Configuration
+import android.graphics.Color
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
 import android.provider.Settings
+import android.view.Gravity
 import android.view.View
 import android.view.WindowManager
 import android.widget.Button
 import android.widget.EditText
+import android.widget.LinearLayout
 import android.widget.ScrollView
+import android.widget.TextView
 import android.widget.Toast
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AppCompatActivity
@@ -35,8 +39,11 @@ class MainActivity : AppCompatActivity() {
     private lateinit var deskFaceView: CoverFaceView
     private lateinit var mainScroll: ScrollView
     private lateinit var liveFaceView: CoverFaceView
+    private lateinit var llHostsList: LinearLayout
+    private lateinit var etHostName: EditText
     private lateinit var etServerUrl: EditText
     private lateinit var etToken: EditText
+    private lateinit var btnAddHost: Button
     private lateinit var swKeepAwake: MaterialSwitch
     private lateinit var swBurnInGuard: MaterialSwitch
     private lateinit var swCoverAutoShow: MaterialSwitch
@@ -75,8 +82,11 @@ class MainActivity : AppCompatActivity() {
         deskFaceView = findViewById(R.id.desk_face_view)
         mainScroll = findViewById(R.id.main_scroll)
         liveFaceView = findViewById(R.id.live_face_view)
+        llHostsList = findViewById(R.id.ll_hosts_list)
+        etHostName = findViewById(R.id.et_host_name)
         etServerUrl = findViewById(R.id.et_server_url)
         etToken = findViewById(R.id.et_token)
+        btnAddHost = findViewById(R.id.btn_add_host)
         swKeepAwake = findViewById(R.id.sw_keep_awake)
         swBurnInGuard = findViewById(R.id.sw_burn_in_guard)
         swCoverAutoShow = findViewById(R.id.sw_cover_auto_show)
@@ -99,8 +109,6 @@ class MainActivity : AppCompatActivity() {
             insets
         }
 
-        etServerUrl.setText(PulsePrefs.getServerUrl(this))
-        etToken.setText(PulsePrefs.getToken(this))
         swKeepAwake.isChecked = PulsePrefs.isKeepAwakeEnabled(this)
         swBurnInGuard.isChecked = PulsePrefs.isBurnInGuardEnabled(this)
         swCoverAutoShow.isChecked = PulsePrefs.isCoverAutoShowEnabled(this)
@@ -119,6 +127,16 @@ class MainActivity : AppCompatActivity() {
                 applyTheme(next, animate = true)
             }
             face.onRotateRequested = { cycleRotation(animate = true) }
+            face.onHostSelected = { hostId ->
+                PulsePrefs.setActiveHostId(this, hostId)
+                pushFleetData(PulsePrefs.getHostStates(this))
+                CoverPulseWidgetProvider.renderAll(this)
+            }
+            face.onHostSwiped = { delta ->
+                PulsePrefs.stepActiveHost(this, delta)
+                pushFleetData(PulsePrefs.getHostStates(this))
+                CoverPulseWidgetProvider.renderAll(this)
+            }
         }
         bindFaceCallbacks(deskFaceView)
         bindFaceCallbacks(liveFaceView)
@@ -138,6 +156,27 @@ class MainActivity : AppCompatActivity() {
         btnThemeGlass.setOnClickListener {
             PulsePrefs.setTheme(this, CoverTheme.APPLE_GLASS)
             applyTheme(CoverTheme.APPLE_GLASS, animate = true)
+        }
+
+        btnAddHost.setOnClickListener {
+            val url = etServerUrl.text.toString().trim()
+            if (url.isBlank()) {
+                Toast.makeText(this, "请输入电脑的 Tailscale 地址", Toast.LENGTH_SHORT).show()
+                return@setOnClickListener
+            }
+            val added = PulsePrefs.addHost(
+                this,
+                name = etHostName.text.toString(),
+                url = url,
+                token = etToken.text.toString(),
+            )
+            PulsePrefs.setActiveHostId(this, added.id)
+            etHostName.setText("")
+            etServerUrl.setText("")
+            etToken.setText("")
+            pushFleetData(PulsePrefs.getHostStates(this))
+            refreshNow()
+            Toast.makeText(this, "已添加节点：${added.name}", Toast.LENGTH_SHORT).show()
         }
 
         btnRotate.setOnClickListener { cycleRotation(animate = true) }
@@ -178,19 +217,31 @@ class MainActivity : AppCompatActivity() {
         }
 
         findViewById<Button>(R.id.btn_save).setOnClickListener {
-            PulsePrefs.setServerUrl(this, etServerUrl.text.toString())
-            PulsePrefs.setToken(this, etToken.text.toString())
+            val pendingUrl = etServerUrl.text.toString().trim()
+            if (pendingUrl.isNotBlank()) {
+                val added = PulsePrefs.addHost(
+                    this,
+                    name = etHostName.text.toString(),
+                    url = pendingUrl,
+                    token = etToken.text.toString(),
+                )
+                PulsePrefs.setActiveHostId(this, added.id)
+                etHostName.setText("")
+                etServerUrl.setText("")
+                etToken.setText("")
+            }
             val live = swLiveMonitor.isChecked
             PulsePrefs.setLiveMonitorEnabled(this, live)
             PulsePrefs.setKeepAwakeEnabled(this, swKeepAwake.isChecked)
             applyKeepScreenOn()
             applyLiveMonitor(live)
+            pushFleetData(PulsePrefs.getHostStates(this))
             refreshNow()
-            Toast.makeText(this, "已保存并同步", Toast.LENGTH_SHORT).show()
+            Toast.makeText(this, "已保存并同步所有电脑", Toast.LENGTH_SHORT).show()
         }
 
         applyDisplayLayout(resources.configuration)
-        pushFaceData(PulsePrefs.getCachedSnapshot(this), PulsePrefs.getLastError(this))
+        pushFleetData(PulsePrefs.getHostStates(this))
     }
 
     override fun onNewIntent(intent: Intent) {
@@ -199,12 +250,13 @@ class MainActivity : AppCompatActivity() {
         deskFaceView.setTheme(curTheme, animate = false)
         liveFaceView.setTheme(curTheme, animate = false)
         updateThemeButtons(curTheme)
+        pushFleetData(PulsePrefs.getHostStates(this))
     }
 
     override fun onConfigurationChanged(newConfig: Configuration) {
         super.onConfigurationChanged(newConfig)
         applyDisplayLayout(newConfig)
-        pushFaceData(PulsePrefs.getCachedSnapshot(this), PulsePrefs.getLastError(this))
+        pushFleetData(PulsePrefs.getHostStates(this))
     }
 
     override fun onResume() {
@@ -218,6 +270,7 @@ class MainActivity : AppCompatActivity() {
         if (PulsePrefs.isCoverAutoShowEnabled(this) || PulsePrefs.isLiveMonitorEnabled(this)) {
             applyLiveMonitor(true)
         }
+        pushFleetData(PulsePrefs.getHostStates(this))
         startForegroundAutoRefresh()
     }
 
@@ -225,6 +278,97 @@ class MainActivity : AppCompatActivity() {
         autoRefreshJob?.cancel()
         autoRefreshJob = null
         super.onPause()
+    }
+
+    private fun renderHostListUi(states: List<HostState>, activeId: String) {
+        llHostsList.removeAllViews()
+        if (states.isEmpty()) {
+            val empty = TextView(this).apply {
+                text = "尚未添加电脑节点，请在下方输入 Tailscale IP 添加"
+                setTextColor(Color.parseColor("#94A3B8"))
+                textSize = 12f
+                setPadding(dp(4), dp(6), dp(4), dp(6))
+            }
+            llHostsList.addView(empty)
+            return
+        }
+
+        for (st in states) {
+            val isSelected = st.config.id == activeId
+            val row = LinearLayout(this).apply {
+                orientation = LinearLayout.HORIZONTAL
+                gravity = Gravity.CENTER_VERTICAL
+                setPadding(dp(10), dp(8), dp(8), dp(8))
+                setBackgroundColor(if (isSelected) Color.parseColor("#1D2533") else Color.parseColor("#131720"))
+                val lp = LinearLayout.LayoutParams(
+                    LinearLayout.LayoutParams.MATCH_PARENT,
+                    LinearLayout.LayoutParams.WRAP_CONTENT
+                )
+                lp.bottomMargin = dp(6)
+                layoutParams = lp
+            }
+
+            val infoCol = LinearLayout(this).apply {
+                orientation = LinearLayout.VERTICAL
+                layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
+            }
+            val dotPrefix = if (st.isOnline) "● " else "○ "
+            val statusSummary = if (st.isOnline) {
+                "R${st.ramPct}% C${st.cpuPct}% · ${st.activeAiCount} AI"
+            } else {
+                st.error.ifBlank { "离线" }
+            }
+            val titleTv = TextView(this).apply {
+                text = "$dotPrefix${st.shortName}" + (if (isSelected) "  [当前]" else "")
+                setTextColor(if (st.isOnline) Color.parseColor("#F4F4F5") else Color.parseColor("#94A3B8"))
+                textSize = 13.5f
+                paint.isFakeBoldText = true
+            }
+            val subTv = TextView(this).apply {
+                text = "${st.config.url} · $statusSummary"
+                setTextColor(Color.parseColor("#94A3B8"))
+                textSize = 11.5f
+            }
+            infoCol.addView(titleTv)
+            infoCol.addView(subTv)
+            infoCol.setOnClickListener {
+                PulsePrefs.setActiveHostId(this, st.config.id)
+                pushFleetData(PulsePrefs.getHostStates(this))
+                CoverPulseWidgetProvider.renderAll(this)
+            }
+            row.addView(infoCol)
+
+            if (!isSelected) {
+                val btnUse = Button(this).apply {
+                    text = "主控"
+                    textSize = 11f
+                    minWidth = 0
+                    minimumWidth = 0
+                    setPadding(dp(10), dp(4), dp(10), dp(4))
+                    setOnClickListener {
+                        PulsePrefs.setActiveHostId(this@MainActivity, st.config.id)
+                        pushFleetData(PulsePrefs.getHostStates(this@MainActivity))
+                        CoverPulseWidgetProvider.renderAll(this@MainActivity)
+                    }
+                }
+                row.addView(btnUse)
+            }
+
+            val btnDel = Button(this).apply {
+                text = "删"
+                textSize = 11f
+                minWidth = 0
+                minimumWidth = 0
+                setPadding(dp(10), dp(4), dp(10), dp(4))
+                setOnClickListener {
+                    PulsePrefs.removeHost(this@MainActivity, st.config.id)
+                    pushFleetData(PulsePrefs.getHostStates(this@MainActivity))
+                    CoverPulseWidgetProvider.renderAll(this@MainActivity)
+                }
+            }
+            row.addView(btnDel)
+            llHostsList.addView(row)
+        }
     }
 
     private fun applyTheme(theme: CoverTheme, animate: Boolean) {
@@ -285,13 +429,10 @@ class MainActivity : AppCompatActivity() {
         autoRefreshJob?.cancel()
         autoRefreshJob = lifecycleScope.launch {
             while (isActive) {
-                if (PulsePrefs.getServerUrl(this@MainActivity).isNotBlank()) {
-                    val res = TelemetryClient.fetchAndCache(this@MainActivity)
+                if (PulsePrefs.getHosts(this@MainActivity).isNotEmpty()) {
+                    val states = TelemetryClient.fetchAllAndCache(this@MainActivity)
                     CoverPulseWidgetProvider.renderAll(this@MainActivity)
-                    pushFaceData(
-                        res.getOrNull() ?: PulsePrefs.getCachedSnapshot(this@MainActivity),
-                        if (res.isSuccess) "" else PulsePrefs.getLastError(this@MainActivity)
-                    )
+                    pushFleetData(states)
                 }
                 delay(15_000L)
             }
@@ -336,19 +477,17 @@ class MainActivity : AppCompatActivity() {
 
     private fun refreshNow() {
         lifecycleScope.launch {
-            val res = TelemetryClient.fetchAndCache(this@MainActivity)
+            val states = TelemetryClient.fetchAllAndCache(this@MainActivity)
             CoverPulseWidgetProvider.renderAll(this@MainActivity)
-            pushFaceData(
-                res.getOrNull() ?: PulsePrefs.getCachedSnapshot(this@MainActivity),
-                if (res.isSuccess) "" else PulsePrefs.getLastError(this@MainActivity)
-            )
+            pushFleetData(states)
         }
     }
 
-    private fun pushFaceData(snap: TelemetrySnapshot?, error: String) {
-        val syncMs = PulsePrefs.getLastSyncMs(this)
-        deskFaceView.setData(snap, error, syncMs)
-        liveFaceView.setData(snap, error, syncMs)
+    private fun pushFleetData(states: List<HostState>) {
+        val activeId = PulsePrefs.getActiveHostId(this)
+        deskFaceView.setFleetData(states, activeId)
+        liveFaceView.setFleetData(states, activeId)
+        renderHostListUi(states, activeId)
     }
 
     private fun dp(value: Int): Int = (value * resources.displayMetrics.density).toInt()

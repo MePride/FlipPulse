@@ -14,6 +14,7 @@ Serves:
 from __future__ import annotations
 
 import argparse
+import ctypes
 import glob
 import json
 import os
@@ -22,6 +23,7 @@ import shutil
 import socket
 import sqlite3
 import subprocess
+import sys
 import threading
 import time
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
@@ -79,6 +81,72 @@ def format_duration_short(seconds: int) -> str:
 
 
 def collect_memory() -> dict[str, Any]:
+    gb = 1024.0 ** 3
+    if sys.platform.startswith("linux"):
+        info: dict[str, int] = {}
+        try:
+            for line in Path("/proc/meminfo").read_text(encoding="utf-8", errors="ignore").splitlines():
+                m = re.match(r"^([^:]+):\s+(\d+)", line)
+                if m:
+                    info[m.group(1)] = int(m.group(2)) * 1024
+        except Exception:
+            pass
+        total_bytes = info.get("MemTotal", 0)
+        avail_bytes = info.get("MemAvailable", info.get("MemFree", 0))
+        used_bytes = max(0, total_bytes - avail_bytes)
+        used_pct = round((used_bytes / total_bytes) * 100.0, 1) if total_bytes else 0.0
+        swap_total = info.get("SwapTotal", 0)
+        swap_free = info.get("SwapFree", 0)
+        swap_used_mb = round(max(0, swap_total - swap_free) / (1024.0 ** 2))
+        pressure = "critical" if used_pct >= 92 else ("warn" if used_pct >= 84 else "normal")
+        return {
+            "total_gb": round(total_bytes / gb, 1),
+            "used_gb": round(used_bytes / gb, 1),
+            "free_gb": round(avail_bytes / gb, 1),
+            "used_percent": used_pct,
+            "pressure": pressure,
+            "wired_gb": 0.0,
+            "compressed_gb": 0.0,
+            "swap_used_mb": swap_used_mb,
+            "swap_total_mb": round(swap_total / (1024.0 ** 2)),
+        }
+
+    if sys.platform == "win32":
+        class MEMORYSTATUSEX(ctypes.Structure):
+            _fields_ = [
+                ("dwLength", ctypes.c_ulong),
+                ("dwMemoryLoad", ctypes.c_ulong),
+                ("ullTotalPhys", ctypes.c_ulonglong),
+                ("ullAvailPhys", ctypes.c_ulonglong),
+                ("ullTotalPageFile", ctypes.c_ulonglong),
+                ("ullAvailPageFile", ctypes.c_ulonglong),
+                ("ullTotalVirtual", ctypes.c_ulonglong),
+                ("ullAvailVirtual", ctypes.c_ulonglong),
+                ("ullAvailExtendedVirtual", ctypes.c_ulonglong),
+            ]
+        try:
+            stat = MEMORYSTATUSEX()
+            stat.dwLength = ctypes.sizeof(MEMORYSTATUSEX)
+            ctypes.windll.kernel32.GlobalMemoryStatusEx(ctypes.byref(stat))  # type: ignore[attr-defined]
+            total_b = stat.ullTotalPhys
+            avail_b = stat.ullAvailPhys
+            used_b = max(0, total_b - avail_b)
+            used_pct = round((used_b / total_b) * 100.0, 1) if total_b else float(stat.dwMemoryLoad)
+            pressure = "critical" if used_pct >= 92 else ("warn" if used_pct >= 84 else "normal")
+            return {
+                "total_gb": round(total_b / gb, 1),
+                "used_gb": round(used_b / gb, 1),
+                "free_gb": round(avail_b / gb, 1),
+                "used_percent": used_pct,
+                "pressure": pressure,
+                "wired_gb": 0.0,
+                "compressed_gb": 0.0,
+                "swap_used_mb": 0,
+                "swap_total_mb": 0,
+            }
+        except Exception:
+            pass
+
     total_bytes = int(run_cmd(["/usr/sbin/sysctl", "-n", "hw.memsize"]) or "0")
     vm_out = run_cmd(["vm_stat"])
     page_size = 16384
@@ -138,7 +206,8 @@ def collect_memory() -> dict[str, Any]:
 
 def collect_disk() -> dict[str, Any]:
     try:
-        usage = shutil.disk_usage("/")
+        root_path = os.path.abspath(os.sep)
+        usage = shutil.disk_usage(root_path)
         gb = 1024.0 ** 3
         total_gb = round(usage.total / gb, 1)
         used_gb = round(usage.used / gb, 1)
@@ -155,6 +224,17 @@ def collect_disk() -> dict[str, Any]:
 
 
 def collect_uptime_sec() -> int:
+    if sys.platform.startswith("linux"):
+        try:
+            raw = Path("/proc/uptime").read_text(encoding="utf-8").split()[0]
+            return max(0, int(float(raw)))
+        except Exception:
+            return 0
+    if sys.platform == "win32":
+        try:
+            return max(0, int(ctypes.windll.kernel32.GetTickCount64() // 1000))  # type: ignore[attr-defined]
+        except Exception:
+            return 0
     out = run_cmd(["/usr/sbin/sysctl", "-n", "kern.boottime"])
     m = re.search(r"sec\s*=\s*(\d+)", out)
     if m:
@@ -164,13 +244,22 @@ def collect_uptime_sec() -> int:
 
 def collect_cpu_and_proc_counts() -> tuple[dict[str, Any], dict[str, dict[str, Any]]]:
     cores = os.cpu_count() or 1
-    load_out = run_cmd(["/usr/sbin/sysctl", "-n", "vm.loadavg"])
-    loads = re.findall(r"[\d.]+", load_out)
-    load_1m = float(loads[0]) if len(loads) > 0 else 0.0
-    load_5m = float(loads[1]) if len(loads) > 1 else 0.0
-    load_15m = float(loads[2]) if len(loads) > 2 else 0.0
+    if sys.platform.startswith("linux"):
+        try:
+            parts = Path("/proc/loadavg").read_text(encoding="utf-8").split()
+            load_1m, load_5m, load_15m = float(parts[0]), float(parts[1]), float(parts[2])
+        except Exception:
+            load_1m = load_5m = load_15m = 0.0
+    elif sys.platform == "win32":
+        load_1m = load_5m = load_15m = 0.0
+    else:
+        load_out = run_cmd(["/usr/sbin/sysctl", "-n", "vm.loadavg"])
+        loads = re.findall(r"[\d.]+", load_out)
+        load_1m = float(loads[0]) if len(loads) > 0 else 0.0
+        load_5m = float(loads[1]) if len(loads) > 1 else 0.0
+        load_15m = float(loads[2]) if len(loads) > 2 else 0.0
 
-    ps_out = run_cmd(["ps", "-axo", "pid=,pcpu=,rss=,args="], timeout=2.5)
+    ps_out = "" if sys.platform == "win32" else run_cmd(["ps", "-axo", "pid=,pcpu=,rss=,args="], timeout=2.5)
     total_cpu = 0.0
     focused: dict[str, dict[str, Any]] = {
         "antigravity": {"count": 0, "cpu": 0.0, "mem_mb": 0.0},

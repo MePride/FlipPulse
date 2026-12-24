@@ -60,10 +60,14 @@ class CoverFaceView @JvmOverloads constructor(
     var onRefreshRequested: (() -> Unit)? = null
     var onThemeToggled: (() -> Unit)? = null
     var onRotateRequested: (() -> Unit)? = null
+    var onHostSelected: ((String) -> Unit)? = null
+    var onHostSwiped: ((Int) -> Unit)? = null
 
     private var snapshot: TelemetrySnapshot? = null
     private var error: String = ""
     private var lastSyncMs: Long = 0L
+    private var hosts: List<HostState> = emptyList()
+    private var activeHostId: String = ""
     private var theme: CoverTheme = CoverTheme.NOTHING_DOT
     private var targetRotationDeg: Int = 0
     private var curRotationDeg: Float = 0f
@@ -171,7 +175,21 @@ class CoverFaceView @JvmOverloads constructor(
                 val cx = touchPts[0]
                 val cy = touchPts[1]
 
-                // Always reveal / extend the auto-hiding theme button on any tap
+                // Top multi-device bar: immediate 1-tap switching to any computer
+                if (mapped && hosts.size >= 2) {
+                    val tappedHostId = FleetTopBar.hitTestHostId(hosts, activeHostId, cx, cy)
+                    if (tappedHostId != null) {
+                        if (tappedHostId != activeHostId) {
+                            onHostSelected?.invoke(tappedHostId)
+                        } else {
+                            triggerRefreshSpin()
+                            onRefreshRequested?.invoke()
+                        }
+                        return true
+                    }
+                }
+
+                // Always reveal / extend the auto-hiding theme & rotate buttons on tap
                 revealThemeButtonTemporarily()
 
                 if (mapped && wasButtonReady && CoverCanvasRenderer.HIT_THEME_PILL.contains(cx, cy)) {
@@ -193,6 +211,23 @@ class CoverFaceView @JvmOverloads constructor(
                     onRefreshRequested?.invoke()
                 }
                 return true
+            }
+
+            override fun onFling(
+                e1: MotionEvent?,
+                e2: MotionEvent,
+                velocityX: Float,
+                velocityY: Float
+            ): Boolean {
+                if (hosts.size < 2 || e1 == null) return false
+                // Map delta into canvas coordinates so swipe works even when rotated
+                val dx = e2.x - e1.x
+                val dy = e2.y - e1.y
+                if (abs(dx) > 80f && abs(dx) > abs(dy) * 1.3f) {
+                    onHostSwiped?.invoke(if (dx < 0f) +1 else -1)
+                    return true
+                }
+                return false
             }
 
             override fun onLongPress(e: MotionEvent) {
@@ -345,6 +380,13 @@ class CoverFaceView @JvmOverloads constructor(
             }
             start()
         }
+    }
+
+    fun setFleetData(newHosts: List<HostState>, newActiveId: String) {
+        hosts = newHosts
+        val active = newHosts.firstOrNull { it.config.id == newActiveId } ?: newHosts.firstOrNull()
+        activeHostId = active?.config?.id.orEmpty()
+        setData(active?.snapshot, active?.error.orEmpty(), active?.lastSyncMs ?: 0L)
     }
 
     fun setData(newSnap: TelemetrySnapshot?, newError: String, newSyncMs: Long) {
@@ -555,6 +597,8 @@ class CoverFaceView @JvmOverloads constructor(
                 pulseAlpha = pulseAlpha,
                 refreshSpinDeg = refreshSpinDeg,
                 themeButtonAlpha = themeButtonAlpha,
+                hosts = hosts,
+                activeHostId = activeHostId,
             )
         )
 

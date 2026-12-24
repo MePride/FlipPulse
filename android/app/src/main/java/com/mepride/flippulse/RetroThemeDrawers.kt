@@ -184,13 +184,20 @@ internal object RetroThemeDrawers {
             canvas.drawRect(r - cs * 0.5f, b - cs * 0.5f, r + cs * 0.5f, b + cs * 0.5f, paint)
         }
 
+        val multi = state.hosts.size >= 2
+        if (multi) {
+            FleetTopBar.draw(canvas, state, paint, text)
+        }
+
         // 1. Top row boxes
-        drawTerminalBox(14f, 14f, 256f, 246f)
-        drawTerminalBox(268f, 14f, 734f, 246f)
+        val topBoxT = if (multi) 88f else 14f
+        val topBoxB = if (multi) 276f else 246f
+        drawTerminalBox(14f, topBoxT, 256f, topBoxB)
+        drawTerminalBox(268f, topBoxT, 734f, topBoxB)
 
         // Top-left: 3 concentric VFD segmented rounded-square gauges
         val gcx = 135f
-        val gcy = 130f
+        val gcy = (topBoxT + topBoxB) / 2f
         fun drawVfdRing(half: Float, corner: Float, segCount: Int, pct: Float, segW: Float, segH: Float, activeColor: Int) {
             val p = CoverCanvasRenderer.buildRoundedSquarePath(path, arcRect, gcx, gcy, half, corner)
             val pm = PathMeasure(p, false)
@@ -217,31 +224,36 @@ internal object RetroThemeDrawers {
             paint.maskFilter = null
         }
 
-        drawVfdRing(94f, 34f, 36, state.animRamPct, 13.5f, 10.5f, PHOSPHOR)
-        drawVfdRing(68f, 24f, 28, state.animCpuPct, 12.0f, 9.5f, CYAN_PHOSPHOR)
-        drawVfdRing(43f, 15f, 20, state.animDiskPct, 10.0f, 8.5f, PHOSPHOR)
+        val rScale = if (multi) 0.80f else 1f
+        drawVfdRing(94f * rScale, 34f * rScale, if (multi) 32 else 36, state.animRamPct, 12.5f * rScale + 1f, 9.5f * rScale + 1f, PHOSPHOR)
+        drawVfdRing(68f * rScale, 24f * rScale, if (multi) 24 else 28, state.animCpuPct, 11.0f * rScale + 1f, 8.8f * rScale + 0.8f, CYAN_PHOSPHOR)
+        drawVfdRing(43f * rScale, 15f * rScale, if (multi) 18 else 20, state.animDiskPct, 9.2f * rScale + 0.8f, 7.8f * rScale + 0.7f, PHOSPHOR)
 
         // Top-right: '> MAC STUDIO █' + tabular RAM / CPU / DSK
         paint.style = Paint.Style.FILL
         paint.color = PHOSPHOR
         paint.maskFilter = BlurMaskFilter(4f, BlurMaskFilter.Blur.SOLID)
-        val headerStr = "> ${hostLabel.uppercase()}"
+        val headerStr = "> ${hostLabel.uppercase().take(11)}"
+        val hPitch = if (multi) 4.2f else 4.9f
+        val hDotR = if (multi) 2.0f else 2.35f
+        val hGap = if (multi) 5.5f else 6.5f
+        val hTopY = topBoxT + (if (multi) 16f else 20f)
         DotMatrixText.draw(
             canvas,
             headerStr,
             290f,
-            34f,
-            pitch = 4.9f,
-            dotRadius = 2.35f,
+            hTopY,
+            pitch = hPitch,
+            dotRadius = hDotR,
             paint = paint,
-            charGap = 6.5f,
+            charGap = hGap,
             squarePixels = true,
         )
         // Calm breathing block cursor at end of host header
-        val headerW = DotMatrixText.measureWidth(headerStr, 4.9f, 6.5f)
-        val cursorX = (290f + headerW + 12f).coerceAtMost(694f)
+        val headerW = DotMatrixText.measureWidth(headerStr, hPitch, hGap)
+        val cursorX = (290f + headerW + 10f).coerceAtMost(696f)
         paint.alpha = (255 * state.pulseAlpha).roundToInt().coerceIn(85, 255)
-        canvas.drawRect(cursorX, 32f, cursorX + 18f, 68f, paint)
+        canvas.drawRect(cursorX, hTopY - 2f, cursorX + (if (multi) 14f else 18f), hTopY + (if (multi) 29f else 34f), paint)
         paint.alpha = 255
         paint.maskFilter = null
 
@@ -251,16 +263,21 @@ internal object RetroThemeDrawers {
         val dskVal = if (snap != null) "${state.animDiskPct.roundToInt()}%" else "--"
 
         val rows = listOf("RAM" to ramVal, "CPU" to cpuVal, "DSK" to dskVal)
+        val rowStart = topBoxT + (if (multi) 62f else 78f)
+        val rowStep = if (multi) 38f else 48f
+        val mPitch = if (multi) 3.6f else 4.2f
+        val mDotR = if (multi) 1.7f else 2.0f
+        val mGap = if (multi) 4.6f else 5.5f
         for ((idx, pair) in rows.withIndex()) {
-            val topY = 92f + idx * 48f
+            val topY = rowStart + idx * rowStep
             paint.color = PHOSPHOR
-            DotMatrixText.draw(canvas, pair.first, 290f, topY, pitch = 4.2f, dotRadius = 2.0f, paint = paint, charGap = 5.5f, squarePixels = true)
-            DotMatrixText.draw(canvas, pair.second, 708f, topY, pitch = 4.2f, dotRadius = 2.0f, paint = paint, alignRight = true, charGap = 5.5f, squarePixels = true)
+            DotMatrixText.draw(canvas, pair.first, 290f, topY, pitch = mPitch, dotRadius = mDotR, paint = paint, charGap = mGap, squarePixels = true)
+            DotMatrixText.draw(canvas, pair.second, 708f, topY, pitch = mPitch, dotRadius = mDotR, paint = paint, alignRight = true, charGap = mGap, squarePixels = true)
         }
 
         // 2. Middle row: 3 crisp terminal cells (Antigravity / Codex / Claude)
-        val midTop = 260f
-        val midBot = 424f
+        val midTop = if (multi) 288f else 260f
+        val midBot = if (multi) 426f else 424f
         val cellGap = 12f
         val cellW = (734f - 14f - cellGap * 2f) / 3f
         val ids = listOf(
@@ -283,74 +300,76 @@ internal object RetroThemeDrawers {
                 "codex" -> PIXEL_CODEX_TERM
                 else -> PIXEL_CLAUDE_SUN
             }
-            val pxSize = when (id) {
+            val pxSize = (if (multi) 0.84f else 1f) * when (id) {
                 "antigravity" -> 4.8f
                 "codex" -> 4.3f
                 else -> 4.8f
             }
-            drawPixelSprite(canvas, sprite, cx, midTop + 44f, pxSize, PHOSPHOR, paint)
+            drawPixelSprite(canvas, sprite, cx, midTop + (if (multi) 34f else 44f), pxSize, PHOSPHOR, paint)
 
             // Label
             text.typeface = monoBold
-            text.textSize = 23f
+            text.textSize = if (multi) 20f else 23f
             text.color = PHOSPHOR
             text.textAlign = Paint.Align.CENTER
             text.letterSpacing = 0.02f
-            canvas.drawText(label, cx, midTop + 102f, text)
+            canvas.drawText(label, cx, midTop + (if (multi) 82f else 102f), text)
 
             if (remPct != null) {
                 val pctStr = "${remPct.roundToInt()}%"
                 val sub = q?.subLabel.orEmpty().substringAfter("·").trim().ifBlank { "" }
-                text.textSize = 19f
+                text.textSize = if (multi) 17f else 19f
                 text.color = PHOSPHOR
-                canvas.drawText(if (sub.isNotBlank()) "$pctStr  $sub" else pctStr, cx, midTop + 128f, text)
+                canvas.drawText(if (sub.isNotBlank()) "$pctStr  $sub" else pctStr, cx, midTop + (if (multi) 104f else 128f), text)
 
                 // ASCII-style bracketed segmented block meter [██████░░░░]
                 val segs = 10
                 val lit = ((remPct / 100.0) * segs).roundToInt().coerceIn(0, segs)
                 val barW = cellW - 54f
                 val bx = l + 27f
-                val by = midTop + 139f
+                val by = midTop + (if (multi) 114f else 139f)
+                val barH = if (multi) 12f else 14f
                 val sw = (barW - (segs - 1) * 3f) / segs
                 // Left/right brackets
                 paint.style = Paint.Style.STROKE
                 paint.strokeWidth = 2f
                 paint.color = PHOSPHOR
-                canvas.drawLine(bx - 8f, by - 2f, bx - 8f, by + 16f, paint)
+                canvas.drawLine(bx - 8f, by - 2f, bx - 8f, by + barH + 2f, paint)
                 canvas.drawLine(bx - 8f, by - 2f, bx - 3f, by - 2f, paint)
-                canvas.drawLine(bx - 8f, by + 16f, bx - 3f, by + 16f, paint)
+                canvas.drawLine(bx - 8f, by + barH + 2f, bx - 3f, by + barH + 2f, paint)
                 val br = bx + barW + 8f
-                canvas.drawLine(br, by - 2f, br, by + 16f, paint)
+                canvas.drawLine(br, by - 2f, br, by + barH + 2f, paint)
                 canvas.drawLine(br - 5f, by - 2f, br, by - 2f, paint)
-                canvas.drawLine(br - 5f, by + 16f, br, by + 16f, paint)
+                canvas.drawLine(br - 5f, by + barH + 2f, br, by + barH + 2f, paint)
 
                 paint.style = Paint.Style.FILL
                 for (s in 0 until segs) {
                     paint.color = if (s < lit) PHOSPHOR else DIM_SEG
                     val sx = bx + s * (sw + 3f)
-                    canvas.drawRect(sx, by, sx + sw, by + 14f, paint)
+                    canvas.drawRect(sx, by, sx + sw, by + barH, paint)
                 }
             } else {
                 val isActive = q?.status == "active" || (q?.activeCount ?: 0) > 0
                 val tag = if (isActive) "[RUN]" else "[IDLE]"
-                text.textSize = 21f
+                text.textSize = if (multi) 19f else 21f
                 text.color = if (isActive) PHOSPHOR else MUTED
+                val tagY = midTop + (if (multi) 118f else 145f)
                 if (isActive) {
                     paint.style = Paint.Style.FILL
                     paint.color = PHOSPHOR
                     paint.alpha = (255 * state.pulseAlpha).roundToInt().coerceIn(130, 255)
-                    canvas.drawCircle(cx - 52f, midTop + 137f, 6.5f, paint)
+                    canvas.drawCircle(cx - 48f, tagY - 7f, 5.8f, paint)
                     paint.alpha = 255
-                    canvas.drawText(tag, cx + 10f, midTop + 145f, text)
+                    canvas.drawText(tag, cx + 10f, tagY, text)
                 } else {
-                    canvas.drawText(tag, cx, midTop + 145f, text)
+                    canvas.drawText(tag, cx, tagY, text)
                 }
             }
         }
 
         // 3. Lower box: [ SESSIONS ] embedded into top border
-        val sesTop = 442f
-        val sesBot = 626f
+        val sesTop = if (multi) 442f else 442f
+        val sesBot = 628f
         drawTerminalBox(14f, sesTop, 734f, sesBot)
         // Erase border segment behind "[ SESSIONS ]" label
         paint.style = Paint.Style.FILL
@@ -499,17 +518,24 @@ internal object RetroThemeDrawers {
             canvas.drawRoundRect(l, t, r, b, radius, radius, paint)
         }
 
-        // 1. Top-left card: 3 concentric 1-bit E-Ink rounded-square gauges + dotted leader labels
-        drawInkCard(14f, 14f, 354f, 250f, 16f)
+        val multi = state.hosts.size >= 2
+        if (multi) {
+            FleetTopBar.draw(canvas, state, paint, text)
+        }
 
-        val gcx = 132f
-        val gcy = 132f
+        // 1. Top-left card: 3 concentric 1-bit E-Ink rounded-square gauges + dotted leader labels
+        val topCardT = if (multi) 88f else 14f
+        val topCardB = if (multi) 278f else 250f
+        drawInkCard(14f, topCardT, 354f, topCardB, 16f)
+
+        val gcx = 128f
+        val gcy = (topCardT + topCardB) / 2f
         fun drawEInkRing(half: Float, corner: Float, strokeW: Float, pct: Float, useRed: Boolean, useDither: Boolean) {
             val p = CoverCanvasRenderer.buildRoundedSquarePath(path, arcRect, gcx, gcy, half, corner)
             // Dotted inactive track
             paint.style = Paint.Style.STROKE
             paint.shader = null
-            paint.strokeWidth = 2.4f
+            paint.strokeWidth = 2.2f
             paint.strokeCap = Paint.Cap.ROUND
             paint.pathEffect = ringDash
             paint.color = INK
@@ -537,9 +563,10 @@ internal object RetroThemeDrawers {
             }
         }
 
-        drawEInkRing(94f, 32f, 17f, state.animRamPct, useRed = false, useDither = false)
-        drawEInkRing(68f, 23f, 14f, state.animCpuPct, useRed = true, useDither = false)
-        drawEInkRing(45f, 15f, 14f, state.animDiskPct, useRed = false, useDither = true)
+        val rScale = if (multi) 0.78f else 1f
+        drawEInkRing(94f * rScale, 32f * rScale, if (multi) 14f else 17f, state.animRamPct, useRed = false, useDither = false)
+        drawEInkRing(68f * rScale, 23f * rScale, if (multi) 11.5f else 14f, state.animCpuPct, useRed = true, useDither = false)
+        drawEInkRing(45f * rScale, 15f * rScale, if (multi) 11.5f else 14f, state.animDiskPct, useRed = false, useDither = true)
 
         // Dotted leader lines + right-aligned percentages inside top-left card
         val ringLabels = listOf(
@@ -547,22 +574,24 @@ internal object RetroThemeDrawers {
             "${state.animCpuPct.roundToInt()}%",
             "${state.animDiskPct.roundToInt()}%",
         )
+        val lblStart = topCardT + (if (multi) 44f else 46f)
+        val lblStep = if (multi) 46f else 54f
         for ((idx, label) in ringLabels.withIndex()) {
-            val y = 60f + idx * 54f
+            val y = lblStart + idx * lblStep
             paint.style = Paint.Style.STROKE
-            paint.strokeWidth = 2.2f
+            paint.strokeWidth = 2.0f
             paint.color = INK
             paint.pathEffect = dashEffect
-            canvas.drawLine(242f, y - 8f, 272f, y - 8f, paint)
+            canvas.drawLine(232f, y - 8f, 266f, y - 8f, paint)
             paint.pathEffect = null
-            CoverCanvasRenderer.drawEllipsized(canvas, text, label, 338f, y, 70f, 27f, INK, monoBold, right = true)
+            CoverCanvasRenderer.drawEllipsized(canvas, text, label, 338f, y, 70f, if (multi) 24f else 27f, INK, monoBold, right = true)
         }
 
-        // 2. Top-right card: Cute pixel-art Mac Studio cube + 'MAC STUDIO' + dotted telemetry rows
-        drawInkCard(366f, 14f, 734f, 250f, 16f)
+        // 2. Top-right card: Cute pixel-art Mac Studio cube + host name + dotted telemetry rows
+        drawInkCard(366f, topCardT, 734f, topCardB, 16f)
 
-        drawPixelSprite(canvas, PIXEL_MAC_STUDIO, 434f, 62f, 4.4f, INK, paint)
-        CoverCanvasRenderer.drawEllipsized(canvas, text, hostLabel.uppercase(), 492f, 75f, 228f, 33f, INK, monoBold)
+        drawPixelSprite(canvas, PIXEL_MAC_STUDIO, 428f, topCardT + (if (multi) 36f else 48f), if (multi) 3.6f else 4.4f, INK, paint)
+        CoverCanvasRenderer.drawEllipsized(canvas, text, hostLabel.uppercase(), 482f, topCardT + (if (multi) 48f else 61f), 238f, if (multi) 28f else 33f, INK, monoBold)
 
         val snap = state.snapshot
         val ramVal = if (snap != null) String.format(java.util.Locale.US, "%.1f/%.0fG", snap.memUsedGb, snap.memTotalGb) else "--"
@@ -570,23 +599,25 @@ internal object RetroThemeDrawers {
         val dskVal = if (snap != null) "${state.animDiskPct.roundToInt()}%" else "--"
 
         val stats = listOf("RAM" to ramVal, "CPU" to cpuVal, "DISK" to dskVal)
+        val divStart = topCardT + (if (multi) 72f else 90f)
+        val divStep = if (multi) 38f else 45f
         for ((idx, pair) in stats.withIndex()) {
-            val divY = 104f + idx * 45f
+            val divY = divStart + idx * divStep
             paint.style = Paint.Style.STROKE
-            paint.strokeWidth = 2.0f
+            paint.strokeWidth = 1.8f
             paint.color = INK
             paint.pathEffect = dashEffect
             canvas.drawLine(386f, divY, 714f, divY, paint)
             paint.pathEffect = null
 
-            val baseline = divY + 34f
-            CoverCanvasRenderer.drawEllipsized(canvas, text, pair.first, 386f, baseline, 92f, 25f, INK, monoBold)
-            CoverCanvasRenderer.drawEllipsized(canvas, text, pair.second, 714f, baseline, 210f, 25f, INK, monoBold, right = true)
+            val baseline = divY + (if (multi) 29f else 34f)
+            CoverCanvasRenderer.drawEllipsized(canvas, text, pair.first, 386f, baseline, 92f, if (multi) 22f else 25f, INK, monoBold)
+            CoverCanvasRenderer.drawEllipsized(canvas, text, pair.second, 714f, baseline, 210f, if (multi) 22f else 25f, INK, monoBold, right = true)
         }
 
         // 3. Middle row: 3 crisp ink-outlined cards (Antigravity / Codex / Claude)
-        val midTop = 264f
-        val midBot = 450f
+        val midTop = if (multi) 290f else 264f
+        val midBot = if (multi) 446f else 450f
         val gap = 12f
         val colW = (734f - 14f - gap * 2f) / 3f
 
@@ -609,32 +640,32 @@ internal object RetroThemeDrawers {
                 "codex" -> PIXEL_CODEX_TERM
                 else -> PIXEL_CLAUDE_SUN
             }
-            val px = when (id) {
+            val px = (if (multi) 0.85f else 1f) * when (id) {
                 "antigravity" -> 5.6f
                 "codex" -> 5.2f
                 else -> 5.6f
             }
-            drawPixelSprite(canvas, sprite, cx, midTop + 48f, px, INK, paint)
+            drawPixelSprite(canvas, sprite, cx, midTop + (if (multi) 38f else 48f), px, INK, paint)
 
             text.typeface = monoBold
-            text.textSize = 23f
+            text.textSize = if (multi) 20f else 23f
             text.color = INK
             text.textAlign = Paint.Align.CENTER
             text.letterSpacing = 0f
-            canvas.drawText(label, cx, midTop + 112f, text)
+            canvas.drawText(label, cx, midTop + (if (multi) 92f else 112f), text)
 
             if (remPct != null) {
                 val pctStr = "${remPct.roundToInt()}%"
                 val sub = q?.subLabel.orEmpty().substringAfter("·").trim().ifBlank { "" }
-                text.textSize = 28f
+                text.textSize = if (multi) 23f else 28f
                 text.color = INK
-                canvas.drawText(if (sub.isNotBlank()) "$pctStr $sub" else pctStr, cx, midTop + 144f, text)
+                canvas.drawText(if (sub.isNotBlank()) "$pctStr $sub" else pctStr, cx, midTop + (if (multi) 120f else 144f), text)
 
                 // Chunky 1-bit segmented black + dithered pixel progress bar
                 val bx = l + 18f
                 val br = r - 18f
-                val by = midTop + 156f
-                val bh = 18f
+                val by = midTop + (if (multi) 130f else 156f)
+                val bh = if (multi) 15f else 18f
                 val bw = br - bx
                 val fillW = (bw * (remPct / 100.0).toFloat()).coerceIn(0f, bw)
 
@@ -668,46 +699,47 @@ internal object RetroThemeDrawers {
                 canvas.drawRoundRect(bx, by, br, by + bh, 6f, 6f, paint)
             } else {
                 val isActive = q?.status == "active" || (q?.activeCount ?: 0) > 0
-                val pillL = cx - 44f
-                val pillR = cx + 44f
-                val pillT = midTop + 134f
-                val pillB = midTop + 168f
+                val pillL = cx - 42f
+                val pillR = cx + 42f
+                val pillT = midTop + (if (multi) 110f else 134f)
+                val pillB = pillT + (if (multi) 30f else 34f)
                 if (isActive) {
                     paint.style = Paint.Style.FILL
                     paint.color = RED
                     paint.alpha = (255 * state.pulseAlpha).roundToInt().coerceIn(200, 255)
                     canvas.drawRoundRect(pillL, pillT, pillR, pillB, 10f, 10f, paint)
                     paint.alpha = 255
-                    text.textSize = 20f
+                    text.textSize = if (multi) 18f else 20f
                     text.color = PAPER
-                    canvas.drawText("RUN", cx, pillT + 24f, text)
+                    canvas.drawText("RUN", cx, pillT + (if (multi) 21f else 24f), text)
                 } else {
                     paint.style = Paint.Style.STROKE
                     paint.strokeWidth = 2.4f
                     paint.color = INK
                     canvas.drawRoundRect(pillL, pillT, pillR, pillB, 10f, 10f, paint)
-                    text.textSize = 20f
+                    text.textSize = if (multi) 18f else 20f
                     text.color = INK
-                    canvas.drawText("IDLE", cx, pillT + 24f, text)
+                    canvas.drawText("IDLE", cx, pillT + (if (multi) 21f else 24f), text)
                 }
             }
         }
 
         // 4. Lower card: SESSIONS with bold header rule & dotted rows
-        drawInkCard(14f, 464f, 734f, 634f, 16f)
-        CoverCanvasRenderer.drawEllipsized(canvas, text, "SESSIONS", 32f, 496f, 180f, 20f, INK, monoBold, tracking = 0.16f)
+        val sesCardT = if (multi) 458f else 464f
+        drawInkCard(14f, sesCardT, 734f, 634f, 16f)
+        CoverCanvasRenderer.drawEllipsized(canvas, text, "SESSIONS", 32f, sesCardT + 30f, 180f, 19f, INK, monoBold, tracking = 0.16f)
         paint.style = Paint.Style.FILL
         paint.color = INK
-        canvas.drawRect(204f, 485f, 714f, 492f, paint)
+        canvas.drawRect(204f, sesCardT + 20f, 714f, sesCardT + 26f, paint)
 
         val sessions = snap?.sessions.orEmpty()
         if (sessions.isEmpty()) {
-            CoverCanvasRenderer.drawEllipsized(canvas, text, "NO ACTIVE SESSIONS", 32f, 560f, 600f, 22f, INK, monoMed)
+            CoverCanvasRenderer.drawEllipsized(canvas, text, "NO ACTIVE SESSIONS", 32f, sesCardT + 96f, 600f, 22f, INK, monoMed)
         } else {
             val rowH = 44f
             for (i in 0 until minOf(3, sessions.size)) {
                 val s = sessions[i]
-                val cy = 524f + i * rowH
+                val cy = sesCardT + 58f + i * rowH
 
                 if (i > 0) {
                     paint.style = Paint.Style.STROKE

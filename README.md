@@ -3,7 +3,7 @@
 Always-glanceable **Samsung Galaxy Z Flip 6 Cover Screen (Flex Window)** telemetry & AI quota monitor over **Tailscale** — with **two selectable hardware-grade themes**, **60fps silky animations**, **auto-show on cover wake**, and **Tent Mode always-on display**.
 
 <p align="center">
-  <img src="docs/live-theme-1.png" width="320" alt="FlipPulse Theme C — Nothing Dot-Matrix" />
+  <img src="docs/live-multi-host.png" width="320" alt="FlipPulse v0.5.0 — Multi-Device Fleet Top Bar (Nothing Dot)" />
   &nbsp;&nbsp;
   <img src="docs/live-theme-crt.png" width="320" alt="FlipPulse Theme F — Retro CRT Terminal" />
 </p>
@@ -13,9 +13,13 @@ Always-glanceable **Samsung Galaxy Z Flip 6 Cover Screen (Flex Window)** telemet
   <img src="docs/live-theme-2.png" width="320" alt="FlipPulse Theme B — Apple Glass" />
 </p>
 
-## Highlights (v0.4.0)
+## Highlights (v0.5.0)
 
-- **Four Selectable Cover Themes + Auto-Hiding Switch Pill** (default: **Nothing Dot**):
+- **Multi-Device Fleet Monitoring (Scheme H Top Switcher Bar)**:
+  - Add multiple computers over **Tailscale** (macOS, Linux, or Windows — all running the same zero-dependency `agent/flippulse_agent.py`).
+  - When 2+ computers are configured, a compact **Top Fleet Bar** automatically appears across all 4 themes: the focused machine highlights with its live RAM & AI summary, while other computers show compact segmented load bars (`R% C%`) and active AI count (`2 AI` / `IDLE` / `OFF`).
+  - **1-tap any top-bar computer** (or swipe left/right) to switch focus immediately with silky 60fps ring transitions; single-computer setups keep the full-height single-host layout automatically.
+- **Four Selectable Cover Themes + Auto-Hiding Controls** (default: **Nothing Dot**):
   - **Theme C · Nothing Dot**: Concentric LED dot-matrix rounded-square progress rings, vector 5×7 dot-matrix numerals, Swiss hairline grid, single signal-red accent.
   - **Theme F · Retro CRT Terminal**: Pure OLED pitch-black + subtle scanlines + phosphor-green VFD segmented rounded-square gauges + crisp pixel-art AI icons.
   - **Theme G · 1-Bit E-Ink Pixel**: Warm matte e-paper ivory + solid black / red / 1-bit Bayer halftone dithered gauges + pixel-art Mac Studio cube + sleek rounded camera notch.
@@ -38,13 +42,16 @@ Always-glanceable **Samsung Galaxy Z Flip 6 Cover Screen (Flex Window)** telemet
   - `PulseMonitorService` listens for `ACTION_SCREEN_ON` and automatically brings FlipPulse back on top of Display 1 whenever you wake the folded/tent cover screen (leaving the inner screen untouched).
 - **Galaxy Z Flip 6 Camera Cutout Safe**: All elements & touch pills sit strictly outside the bottom-right dual-camera cutout (`Rect(379, 654, 748, 720)`).
 
-## 1. Mac Telemetry Daemon (`agent/`)
+## 1. Cross-Platform Telemetry Daemon (`agent/`)
 
-Zero external dependencies (Python 3 stdlib only).
+Zero external dependencies (Python 3 stdlib only — supports **macOS**, **Linux**, and **Windows**).
 
 ```bash
-# Install and start as auto-restarting macOS LaunchAgent
+# macOS: install and start as auto-restarting LaunchAgent
 ./agent/install_launchd.sh
+
+# Linux / Windows / any secondary computer on Tailscale:
+python3 agent/flippulse_agent.py --host 0.0.0.0 --port 9847
 
 # Push custom AI task or quota override
 python3 agent/flippulse_push.py task --id pr-42 --agent Claude --status running --progress 65 --title "Running tests"

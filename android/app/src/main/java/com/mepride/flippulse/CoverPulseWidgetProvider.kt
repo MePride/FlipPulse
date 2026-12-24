@@ -53,11 +53,16 @@ class CoverPulseWidgetProvider : AppWidgetProvider() {
             val ids = manager.getAppWidgetIds(component)
             if (ids.isEmpty()) return
 
+            val hostStates = PulsePrefs.getHostStates(context)
+            val activeId = PulsePrefs.getActiveHostId(context)
+            val active = hostStates.firstOrNull { it.config.id == activeId } ?: hostStates.firstOrNull()
             val bitmap = CoverCanvasRenderer.renderSnapshot(
-                snapshot = PulsePrefs.getCachedSnapshot(context),
-                error = PulsePrefs.getLastError(context),
-                lastSyncMs = PulsePrefs.getLastSyncMs(context),
+                snapshot = active?.snapshot ?: PulsePrefs.getCachedSnapshot(context),
+                error = active?.error ?: PulsePrefs.getLastError(context),
+                lastSyncMs = active?.lastSyncMs ?: PulsePrefs.getLastSyncMs(context),
                 theme = PulsePrefs.getTheme(context),
+                hosts = hostStates,
+                activeHostId = active?.config?.id.orEmpty(),
             )
 
             val refreshIntent = Intent(context, CoverPulseWidgetProvider::class.java).apply {

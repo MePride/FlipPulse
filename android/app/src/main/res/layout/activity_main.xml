@@ -103,12 +103,40 @@
                         android:textSize="12sp" />
                 </LinearLayout>
 
+                <TextView
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="14dp"
+                    android:text="多电脑节点（TAILSCALE · 2 台及以上外屏顶部自动显示多机栏）"
+                    android:textColor="@color/text_muted"
+                    android:textSize="11sp"
+                    android:textStyle="bold" />
+
+                <LinearLayout
+                    android:id="@+id/ll_hosts_list"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="6dp"
+                    android:orientation="vertical" />
+
+                <EditText
+                    android:id="@+id/et_host_name"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="8dp"
+                    android:hint="电脑别名（例如 Mac Studio / MBP M4 / Linux 4090）"
+                    android:inputType="text"
+                    android:singleLine="true"
+                    android:textColor="@color/text_primary"
+                    android:textColorHint="@color/text_muted"
+                    android:textSize="13sp" />
+
                 <EditText
                     android:id="@+id/et_server_url"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
-                    android:layout_marginTop="8dp"
-                    android:hint="http://100.x.x.x:9847"
+                    android:layout_marginTop="6dp"
+                    android:hint="Tailscale 地址（如 http://100.x.x.x:9847）"
                     android:inputType="textUri"
                     android:singleLine="true"
                     android:textColor="@color/text_primary"
@@ -125,6 +153,15 @@
                     android:singleLine="true"
                     android:textColor="@color/text_primary"
                     android:textColorHint="@color/text_muted"
+                    android:textSize="13sp" />
+
+                <Button
+                    android:id="@+id/btn_add_host"
+                    style="@style/Widget.Material3.Button.TonalButton"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="6dp"
+                    android:text="+ 添加 / 更新电脑节点并同步"
                     android:textSize="13sp" />
 
                 <LinearLayout
@@ -239,7 +276,7 @@
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:layout_marginTop="8dp"
-                    android:text="切换主题与旋转按钮平时自动隐藏 · 轻触外屏浮现 · 点 ⟳ 平滑旋转 0°/90°/180°/270°"
+                    android:text="外屏点顶栏任意电脑或左右滑可切换主机 · 轻触浮现主题与旋转按钮 · 5.5s 自动隐藏"
                     android:textColor="@color/text_muted"
                     android:textSize="11sp" />
             </LinearLayout>

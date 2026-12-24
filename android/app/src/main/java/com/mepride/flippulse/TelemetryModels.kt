@@ -1,6 +1,44 @@
 package com.mepride.flippulse
 
 import org.json.JSONObject
+import kotlin.math.roundToInt
+
+data class HostConfig(
+    val id: String,
+    val name: String,
+    val url: String,
+    val token: String = "",
+)
+
+data class HostState(
+    val config: HostConfig,
+    val snapshot: TelemetrySnapshot?,
+    val error: String = "",
+    val lastSyncMs: Long = 0L,
+) {
+    val isOnline: Boolean get() = snapshot != null && error.isBlank()
+
+    val shortName: String
+        get() {
+            val raw = config.name.trim().ifBlank { snapshot?.hostName?.trim().orEmpty() }
+            if (raw.isBlank()) return "HOST"
+            return raw
+                .replace("Prides-", "", ignoreCase = true)
+                .replace('-', ' ')
+                .trim()
+                .ifEmpty { "HOST" }
+        }
+
+    val ramPct: Int get() = snapshot?.memUsedPercent?.roundToInt()?.coerceIn(0, 100) ?: 0
+    val cpuPct: Int get() = snapshot?.cpuUsagePercent?.roundToInt()?.coerceIn(0, 100) ?: 0
+    val activeAiCount: Int
+        get() {
+            val s = snapshot ?: return 0
+            val qActive = s.quotas.count { it.status.equals("active", true) || it.activeCount > 0 }
+            val sRunning = s.sessions.count { it.status.equals("running", true) || it.status.equals("active", true) }
+            return maxOf(s.agentsActive, qActive, sRunning)
+        }
+}
 
 data class TelemetrySnapshot(
     val version: Int,
