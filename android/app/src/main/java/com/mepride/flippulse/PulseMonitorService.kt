@@ -74,6 +74,12 @@ class PulseMonitorService : Service() {
             startForeground(NOTIF_ID, initialNotif)
         }
 
+        if (PulsePrefs.isEmbeddedTsEnabled(this)) {
+            scope.launch {
+                EmbeddedTailscale.ensureStarted(applicationContext)
+            }
+        }
+
         startPolling()
         return START_STICKY
     }

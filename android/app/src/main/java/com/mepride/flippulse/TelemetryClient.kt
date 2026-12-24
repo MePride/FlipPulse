@@ -13,10 +13,14 @@ import java.net.URL
 
 object TelemetryClient {
 
-    /** Polls all configured Tailscale computers concurrently in parallel. */
+    /** Polls all configured computers concurrently in parallel (via Embedded tsnet -> Direct -> LAN fallback). */
     suspend fun fetchAllAndCache(context: Context): List<HostState> = withContext(Dispatchers.IO) {
         val hosts = PulsePrefs.getHosts(context)
         if (hosts.isEmpty()) return@withContext emptyList()
+
+        if (PulsePrefs.isEmbeddedTsEnabled(context)) {
+            EmbeddedTailscale.ensureStarted(context)
+        }
 
         coroutineScope {
             hosts.map { cfg ->
@@ -25,7 +29,7 @@ object TelemetryClient {
         }
     }
 
-    private fun httpGetStatus(baseUrl: String, token: String, timeoutMs: Int): Pair<Int, String> {
+    private fun httpGetStatusDirect(baseUrl: String, token: String, timeoutMs: Int): Pair<Int, String> {
         var conn: HttpURLConnection? = null
         try {
             val endpoint = URL("$baseUrl/api/status")
@@ -49,6 +53,16 @@ object TelemetryClient {
         }
     }
 
+    private fun isTailscaleCgnatUrl(baseUrl: String): Boolean {
+        val host = runCatching { URL(baseUrl).host }.getOrNull().orEmpty()
+        if (host.endsWith(".ts.net", ignoreCase = true)) return true
+        val parts = host.split(".")
+        if (parts.size != 4) return false
+        val a = parts[0].toIntOrNull() ?: return false
+        val b = parts[1].toIntOrNull() ?: return false
+        return a == 100 && b in 64..127
+    }
+
     private fun buildLanUrl(primaryUrl: String, lanIp: String): String {
         if (lanIp.isBlank()) return ""
         val parsed = runCatching { URL(primaryUrl) }.getOrNull()
@@ -65,18 +79,42 @@ object TelemetryClient {
             return@withContext HostState(host, null, err, 0L)
         }
 
-        val candidates = buildList {
-            add(primaryUrl to 2500)
-            val lanFallback = PulsePrefs.getHostLanUrl(context, host.id)
-            if (lanFallback.isNotBlank() && !lanFallback.equals(primaryUrl, ignoreCase = true)) {
-                add(lanFallback to 1500)
+        val lanFallback = PulsePrefs.getHostLanUrl(context, host.id)
+        var lastError = ""
+
+        // 1. If we're on local Wi-Fi and have a cached LAN URL, try LAN ultra-fast (850ms) first when Tailscale isn't active
+        val embeddedEnabled = PulsePrefs.isEmbeddedTsEnabled(context)
+        if (isTailscaleCgnatUrl(primaryUrl) && embeddedEnabled) {
+            val embeddedRes = EmbeddedTailscale.fetchViaEmbeddedSync("$primaryUrl/api/status", host.token, 3500)
+            if (embeddedRes != null && embeddedRes.first in 200..299) {
+                runCatching { TelemetrySnapshot.fromJson(embeddedRes.second) }.getOrNull()?.let { snap ->
+                    PulsePrefs.saveHostSuccess(context, host.id, embeddedRes.second)
+                    if (snap.lanIp.isNotBlank()) {
+                        PulsePrefs.saveHostLanUrl(context, host.id, buildLanUrl(primaryUrl, snap.lanIp))
+                    }
+                    return@withContext HostState(host, snap, "", System.currentTimeMillis())
+                }
+            } else if (embeddedRes != null) {
+                lastError = "TS HTTP ${embeddedRes.first}"
             }
         }
 
-        var lastError = ""
-        for ((baseUrl, timeoutMs) in candidates) {
+        // 2. Try direct system socket (covers direct LAN URLs OR external Tailscale app) + cached LAN fallback
+        val directCandidates = buildList {
+            if (lanFallback.isNotBlank() && isTailscaleCgnatUrl(primaryUrl)) {
+                add(lanFallback to 1000)
+                add(primaryUrl to 2200)
+            } else {
+                add(primaryUrl to 2200)
+                if (lanFallback.isNotBlank() && !lanFallback.equals(primaryUrl, ignoreCase = true)) {
+                    add(lanFallback to 1400)
+                }
+            }
+        }
+
+        for ((baseUrl, timeoutMs) in directCandidates) {
             try {
-                val (code, body) = httpGetStatus(baseUrl, host.token, timeoutMs)
+                val (code, body) = httpGetStatusDirect(baseUrl, host.token, timeoutMs)
                 if (code !in 200..299) {
                     lastError = "HTTP $code"
                     continue
@@ -103,7 +141,7 @@ object TelemetryClient {
     suspend fun fetchAndCache(context: Context): Result<TelemetrySnapshot> {
         val states = fetchAllAndCache(context)
         if (states.isEmpty()) {
-            return Result.failure(IllegalStateException("未配置 Tailscale 地址"))
+            return Result.failure(IllegalStateException("未配置电脑节点"))
         }
         val activeId = PulsePrefs.getActiveHostId(context)
         val active = states.firstOrNull { it.config.id == activeId } ?: states.first()

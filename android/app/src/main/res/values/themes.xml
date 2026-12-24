@@ -1,10 +1,20 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <style name="Theme.FlipPulse" parent="Theme.Material3.Dark.NoActionBar">
-        <item name="android:windowBackground">@color/bg_black</item>
-        <item name="android:statusBarColor">@color/bg_black</item>
-        <item name="android:navigationBarColor">@color/bg_black</item>
+        <item name="android:windowBackground">@color/bg_obsidian</item>
+        <item name="android:statusBarColor">@android:color/transparent</item>
+        <item name="android:navigationBarColor">@android:color/transparent</item>
         <item name="colorPrimary">@color/accent_cyan</item>
+        <item name="colorOnPrimary">#031420</item>
+        <item name="colorSecondary">@color/accent_green</item>
         <item name="colorSurface">@color/card_bg</item>
+        <item name="colorSurfaceVariant">#182032</item>
+        <item name="colorOutline">#33FFFFFF</item>
+    </style>
+
+    <style name="FlipPulseGlassSwitch" parent="Widget.Material3.CompoundButton.MaterialSwitch">
+        <item name="thumbTint">@color/switch_thumb_tint</item>
+        <item name="trackTint">@color/switch_track_tint</item>
+        <item name="trackDecorationTint">@color/switch_stroke_tint</item>
     </style>
 </resources>

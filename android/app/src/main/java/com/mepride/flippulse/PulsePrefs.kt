@@ -15,6 +15,8 @@ object PulsePrefs {
     private const val KEY_KEEP_AWAKE = "keep_awake"
     private const val KEY_COVER_AUTO_SHOW = "cover_auto_show"
     private const val KEY_BURN_IN_GUARD = "burn_in_guard"
+    private const val KEY_EMBEDDED_TS = "embedded_ts_enabled"
+    private const val KEY_EMBEDDED_TS_HOST = "embedded_ts_hostname"
     private const val KEY_ROTATION_DEG = "rotation_deg"
     private const val KEY_THEME = "cover_theme"
     private const val KEY_LAST_JSON = "last_json"
@@ -272,6 +274,28 @@ object PulsePrefs {
 
     fun setBurnInGuardEnabled(context: Context, enabled: Boolean) {
         prefs(context).edit().putBoolean(KEY_BURN_IN_GUARD, enabled).apply()
+    }
+
+    fun isEmbeddedTsEnabled(context: Context): Boolean =
+        prefs(context).getBoolean(KEY_EMBEDDED_TS, false)
+
+    fun setEmbeddedTsEnabled(context: Context, enabled: Boolean) {
+        prefs(context).edit().putBoolean(KEY_EMBEDDED_TS, enabled).apply()
+    }
+
+    fun getEmbeddedTsHostname(context: Context): String =
+        prefs(context).getString(KEY_EMBEDDED_TS_HOST, "")?.trim().orEmpty()
+
+    fun setEmbeddedTsHostname(context: Context, name: String) {
+        prefs(context).edit().putString(KEY_EMBEDDED_TS_HOST, name.trim()).apply()
+    }
+
+    fun addOrUpdateDiscoveredNode(context: Context, node: DiscoveredNode): HostConfig {
+        val added = addHost(context, node.displayName, node.primaryUrl, "")
+        if (node.lanUrl.isNotBlank()) {
+            saveHostLanUrl(context, added.id, node.lanUrl)
+        }
+        return added
     }
 
     fun getRotationDegrees(context: Context): Int =

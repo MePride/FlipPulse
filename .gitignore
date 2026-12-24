@@ -14,4 +14,6 @@ android/.gradle/
 *.jks
 *.keystore
 *.apk
+android/app/src/main/jniLibs/arm64-v8a/libtsbridge.so
+android/app/src/main/jniLibs/arm64-v8a/libtsbridge.h
 !docs/

@@ -971,9 +971,60 @@ def make_handler(collector: TelemetryCollector, task_store: JsonStore, quota_sto
     return FlipPulseHandler
 
 
+DISCOVERY_UDP_PORT = 9848
+DISCOVERY_MAGIC = b"FLIPP_DISCOVER_V1"
+
+
+def start_lan_discovery_responder(collector: TelemetryCollector, http_port: int) -> None:
+    """Listens on UDP 9848 for FlipPulse LAN discovery probes and replies with host summary."""
+    def _loop() -> None:
+        sock = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
+        try:
+            sock.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
+            if hasattr(socket, "SO_REUSEPORT"):
+                try:
+                    sock.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEPORT, 1)
+                except OSError:
+                    pass
+            sock.bind(("0.0.0.0", DISCOVERY_UDP_PORT))
+        except OSError:
+            sock.close()
+            return
+
+        while True:
+            try:
+                data, addr = sock.recvfrom(512)
+                if not data or not data.startswith(DISCOVERY_MAGIC):
+                    continue
+                snap = collector.get_snapshot()
+                host = snap.get("host", {})
+                mem = snap.get("memory", {})
+                cpu = snap.get("cpu", {})
+                summary = snap.get("summary", {})
+                reply = json.dumps(
+                    {
+                        "magic": "FLIPP_NODE_V1",
+                        "host_name": host.get("name") or socket.gethostname(),
+                        "tailscale_ip": host.get("tailscale_ip") or "",
+                        "lan_ip": host.get("lan_ip") or detect_lan_ip(),
+                        "port": http_port,
+                        "ram_pct": mem.get("used_percent", 0.0),
+                        "cpu_pct": cpu.get("usage_percent", 0.0),
+                        "active_ai": summary.get("agents_active", 0),
+                    },
+                    ensure_ascii=False,
+                ).encode("utf-8")
+                sock.sendto(reply, addr)
+            except Exception:
+                time.sleep(0.2)
+
+    t = threading.Thread(target=_loop, daemon=True)
+    t.start()
+
+
 def main() -> None:
-    parser = argparse.ArgumentParser(description="FlipPulse macOS Telemetry, AI Quota & Session Daemon")
-    parser.add_argument("--bind", default=os.environ.get("FLIP_PULSE_BIND", "0.0.0.0"))
+    parser = argparse.ArgumentParser(description="FlipPulse Cross-Platform Telemetry, AI Quota & Session Daemon")
+    parser.add_argument("--bind", "--host", dest="bind", default=os.environ.get("FLIP_PULSE_BIND", "0.0.0.0"))
     parser.add_argument("--port", type=int, default=int(os.environ.get("FLIP_PULSE_PORT", str(DEFAULT_PORT))))
     parser.add_argument("--token", default=os.environ.get("FLIP_PULSE_TOKEN", ""))
     args = parser.parse_args()
@@ -985,9 +1036,15 @@ def main() -> None:
     task_store = JsonStore(TASKS_FILE)
     quota_store = JsonStore(QUOTAS_FILE)
     collector = TelemetryCollector(task_store, quota_store)
+    start_lan_discovery_responder(collector, args.port)
     server = ThreadingHTTPServer((bind_addr, args.port), make_handler(collector, task_store, quota_store, args.token))
     ts_ip = detect_tailscale_ip()
-    print(f"FlipPulse v2 agent listening on http://{bind_addr}:{args.port} (tailscale: {ts_ip or 'n/a'})", flush=True)
+    lan_ip = detect_lan_ip()
+    print(
+        f"FlipPulse v2 agent listening on http://{bind_addr}:{args.port} "
+        f"(tailscale: {ts_ip or 'n/a'}, lan: {lan_ip or 'n/a'}, udp-discover: {DISCOVERY_UDP_PORT})",
+        flush=True,
+    )
     try:
         server.serve_forever()
     except KeyboardInterrupt:
