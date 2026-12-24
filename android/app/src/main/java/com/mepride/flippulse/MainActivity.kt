@@ -42,8 +42,10 @@ class MainActivity : AppCompatActivity() {
     private lateinit var swCoverAutoShow: MaterialSwitch
     private lateinit var swLiveMonitor: MaterialSwitch
     private lateinit var btnRotate: Button
-    private lateinit var btnThemeGlass: Button
     private lateinit var btnThemeNothing: Button
+    private lateinit var btnThemeCrt: Button
+    private lateinit var btnThemeEink: Button
+    private lateinit var btnThemeGlass: Button
 
     private var autoRefreshJob: Job? = null
     private var isCoverDeskMode: Boolean = false
@@ -80,8 +82,10 @@ class MainActivity : AppCompatActivity() {
         swCoverAutoShow = findViewById(R.id.sw_cover_auto_show)
         swLiveMonitor = findViewById(R.id.sw_live_monitor)
         btnRotate = findViewById(R.id.btn_rotate)
-        btnThemeGlass = findViewById(R.id.btn_theme_glass)
         btnThemeNothing = findViewById(R.id.btn_theme_nothing)
+        btnThemeCrt = findViewById(R.id.btn_theme_crt)
+        btnThemeEink = findViewById(R.id.btn_theme_eink)
+        btnThemeGlass = findViewById(R.id.btn_theme_glass)
 
         val container = findViewById<View>(R.id.main_container)
         ViewCompat.setOnApplyWindowInsetsListener(container) { v, insets ->
@@ -119,13 +123,21 @@ class MainActivity : AppCompatActivity() {
         bindFaceCallbacks(deskFaceView)
         bindFaceCallbacks(liveFaceView)
 
-        btnThemeGlass.setOnClickListener {
-            PulsePrefs.setTheme(this, CoverTheme.APPLE_GLASS)
-            applyTheme(CoverTheme.APPLE_GLASS, animate = true)
-        }
         btnThemeNothing.setOnClickListener {
             PulsePrefs.setTheme(this, CoverTheme.NOTHING_DOT)
             applyTheme(CoverTheme.NOTHING_DOT, animate = true)
+        }
+        btnThemeCrt.setOnClickListener {
+            PulsePrefs.setTheme(this, CoverTheme.CRT_TERMINAL)
+            applyTheme(CoverTheme.CRT_TERMINAL, animate = true)
+        }
+        btnThemeEink.setOnClickListener {
+            PulsePrefs.setTheme(this, CoverTheme.E_INK_PIXEL)
+            applyTheme(CoverTheme.E_INK_PIXEL, animate = true)
+        }
+        btnThemeGlass.setOnClickListener {
+            PulsePrefs.setTheme(this, CoverTheme.APPLE_GLASS)
+            applyTheme(CoverTheme.APPLE_GLASS, animate = true)
         }
 
         btnRotate.setOnClickListener { cycleRotation() }
@@ -223,8 +235,10 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun updateThemeButtons(active: CoverTheme) {
-        btnThemeGlass.alpha = if (active == CoverTheme.APPLE_GLASS) 1.0f else 0.55f
-        btnThemeNothing.alpha = if (active == CoverTheme.NOTHING_DOT) 1.0f else 0.55f
+        btnThemeNothing.alpha = if (active == CoverTheme.NOTHING_DOT) 1.0f else 0.50f
+        btnThemeCrt.alpha = if (active == CoverTheme.CRT_TERMINAL) 1.0f else 0.50f
+        btnThemeEink.alpha = if (active == CoverTheme.E_INK_PIXEL) 1.0f else 0.50f
+        btnThemeGlass.alpha = if (active == CoverTheme.APPLE_GLASS) 1.0f else 0.50f
     }
 
     private fun isFlexWindow(config: Configuration): Boolean {

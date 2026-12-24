@@ -3,13 +3,24 @@
 Always-glanceable **Samsung Galaxy Z Flip 6 Cover Screen (Flex Window)** telemetry & AI quota monitor over **Tailscale** — with **two selectable hardware-grade themes**, **60fps silky animations**, **auto-show on cover wake**, and **Tent Mode always-on display**.
 
 <p align="center">
-  <img src="docs/live-theme-2.png" width="340" alt="FlipPulse Theme B — Apple Glass (Real Z Flip 6 Capture)" />
+  <img src="docs/live-theme-1.png" width="320" alt="FlipPulse Theme C — Nothing Dot-Matrix" />
   &nbsp;&nbsp;
-  <img src="docs/live-theme-1.png" width="340" alt="FlipPulse Theme C — Nothing Dot-Matrix (Real Z Flip 6 Capture)" />
+  <img src="docs/live-theme-crt.png" width="320" alt="FlipPulse Theme F — Retro CRT Terminal" />
+</p>
+<p align="center">
+  <img src="docs/live-theme-eink.png" width="320" alt="FlipPulse Theme G — 1-Bit E-Ink Pixel Paper" />
+  &nbsp;&nbsp;
+  <img src="docs/live-theme-2.png" width="320" alt="FlipPulse Theme B — Apple Glass" />
 </p>
 
-## Highlights (v0.3.1)
+## Highlights (v0.4.0)
 
+- **Four Selectable Cover Themes + Auto-Hiding Switch Pill** (default: **Nothing Dot**):
+  - **Theme C · Nothing Dot**: Concentric LED dot-matrix rounded-square progress rings, vector 5×7 dot-matrix numerals, Swiss hairline grid, single signal-red accent.
+  - **Theme F · Retro CRT Terminal**: Pure OLED pitch-black + subtle scanlines + phosphor-green VFD segmented rounded-square gauges + crisp pixel-art AI icons.
+  - **Theme G · 1-Bit E-Ink Pixel**: Warm matte e-paper ivory + solid black / red / 1-bit Bayer halftone dithered gauges + pixel-art Mac Studio cube + sleek rounded camera notch.
+  - **Theme B · Apple Glass**: Deep obsidian frosted Bento cards with specular top-rim sheen, luminous concentric rounded-square gauges, centered AI brand icons.
+  - **Clean Auto-Hiding Switch Button**: The theme pill next to the sync clock stays hidden at rest; tap anywhere on the cover screen to smoothly reveal it for 5.5s and cycle through all 4 themes.
 - **Hardware-Grade OLED Burn-In Guard (Zero-Jump)**:
   - **Imperceptible 3:2 Lissajous Sub-Pixel Weave**: continuously glides within `±5px × ±4.5px` over a 10-minute cycle (`~0.10 px/s`) with `0.985×` safe inset — zero visible jumping, zero edge clipping, and always clear of the dual-camera cutout.
   - **90s Idle Ambient Luminance Guard**: smoothly dims bright peaks to `~68%` (cutting OLED wear by >55% while true `#000000` black stays off); instant `240ms` wake back to `100%` on any tap.

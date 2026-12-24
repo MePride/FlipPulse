@@ -39,13 +39,14 @@ object CoverCanvasRenderer {
         val snapshot: TelemetrySnapshot?,
         val error: String = "",
         val lastSyncMs: Long = 0L,
-        val theme: CoverTheme = CoverTheme.APPLE_GLASS,
+        val theme: CoverTheme = CoverTheme.NOTHING_DOT,
         val animRamPct: Float = 0f,
         val animCpuPct: Float = 0f,
         val animDiskPct: Float = 0f,
         val animCodexPct: Float = 0f,
         val pulseAlpha: Float = 1f,
         val refreshSpinDeg: Float = 0f,
+        val themeButtonAlpha: Float = 1f,
     )
 
     private val clock = DateTimeFormatter.ofPattern("HH:mm", Locale.US)
@@ -105,6 +106,8 @@ object CoverCanvasRenderer {
         when (state.theme) {
             CoverTheme.APPLE_GLASS -> AppleGlassDrawer(canvas, state, hostLabel, timeText, isOnline).drawAll()
             CoverTheme.NOTHING_DOT -> NothingDotDrawer(canvas, state, hostLabel, timeText, isOnline).drawAll()
+            CoverTheme.CRT_TERMINAL -> RetroThemeDrawers.drawCrtTerminal(canvas, state, hostLabel, timeText, isOnline)
+            CoverTheme.E_INK_PIXEL -> RetroThemeDrawers.drawEInkPixel(canvas, state, hostLabel, timeText, isOnline)
         }
     }
 
@@ -231,7 +234,7 @@ object CoverCanvasRenderer {
         canvas.restore()
     }
 
-    private fun drawRefreshGlyph(
+    internal fun drawRefreshGlyph(
         canvas: Canvas,
         cx: Float,
         cy: Float,
@@ -261,7 +264,7 @@ object CoverCanvasRenderer {
         canvas.restore()
     }
 
-    private fun buildRoundedSquarePath(
+    internal fun buildRoundedSquarePath(
         path: Path,
         arcRect: RectF,
         cx: Float,
@@ -298,7 +301,7 @@ object CoverCanvasRenderer {
         return path
     }
 
-    private fun drawEllipsized(
+    internal fun drawEllipsized(
         canvas: Canvas,
         tp: TextPaint,
         value: String,
@@ -614,15 +617,25 @@ object CoverCanvasRenderer {
             drawEllipsized(canvas, text, timeText, 66f, cy + 9f, 84f, 25f, INK, medium)
             drawRefreshGlyph(canvas, 174f, cy, 24f, INK, state.refreshSpinDeg, paint, path)
 
-            // Right of sync pill (strictly left of camera x=379): Theme switch pill
-            drawGlassCard(HIT_THEME_PILL.left, HIT_THEME_PILL.top, HIT_THEME_PILL.right, HIT_THEME_PILL.bottom, 29f)
-            text.typeface = semibold
-            text.textSize = 18f
-            text.color = CYAN
-            text.textAlign = Paint.Align.CENTER
-            text.letterSpacing = 0.06f
-            canvas.drawText("B · GLASS", HIT_THEME_PILL.centerX(), cy + 7f, text)
-            text.letterSpacing = 0f
+            // Right of sync pill (strictly left of camera x=379): Auto-hiding Theme switch pill
+            if (state.themeButtonAlpha > 0.02f) {
+                val layer = canvas.saveLayerAlpha(
+                    HIT_THEME_PILL.left - 4f,
+                    HIT_THEME_PILL.top - 4f,
+                    HIT_THEME_PILL.right + 4f,
+                    HIT_THEME_PILL.bottom + 4f,
+                    (state.themeButtonAlpha * 255f).roundToInt().coerceIn(0, 255)
+                )
+                drawGlassCard(HIT_THEME_PILL.left, HIT_THEME_PILL.top, HIT_THEME_PILL.right, HIT_THEME_PILL.bottom, 29f)
+                text.typeface = semibold
+                text.textSize = 18f
+                text.color = CYAN
+                text.textAlign = Paint.Align.CENTER
+                text.letterSpacing = 0.06f
+                canvas.drawText("B · GLASS", HIT_THEME_PILL.centerX(), cy + 7f, text)
+                text.letterSpacing = 0f
+                canvas.restoreToCount(layer)
+            }
         }
 
         private fun drawPulseDot(cx: Float, cy: Float, color: Int, pulse: Float) {
@@ -861,22 +874,32 @@ object CoverCanvasRenderer {
             DotMatrixText.draw(canvas, timeText, 60f, cy - 11f, pitch = 3.4f, dotRadius = 1.45f, paint = paint, charGap = 4.6f)
             drawRefreshGlyph(canvas, 178f, cy, 22f, CHALK, state.refreshSpinDeg, paint, path)
 
-            // Right of sync pill: Theme switch pill
-            paint.style = Paint.Style.FILL
-            paint.color = 0xFF171A20.toInt()
-            canvas.drawRoundRect(HIT_THEME_PILL, 22f, 22f, paint)
-            paint.style = Paint.Style.STROKE
-            paint.strokeWidth = 1.2f
-            paint.color = HAIRLINE
-            canvas.drawRoundRect(HIT_THEME_PILL, 22f, 22f, paint)
+            // Right of sync pill: Auto-hiding Theme switch pill
+            if (state.themeButtonAlpha > 0.02f) {
+                val layer = canvas.saveLayerAlpha(
+                    HIT_THEME_PILL.left - 4f,
+                    HIT_THEME_PILL.top - 4f,
+                    HIT_THEME_PILL.right + 4f,
+                    HIT_THEME_PILL.bottom + 4f,
+                    (state.themeButtonAlpha * 255f).roundToInt().coerceIn(0, 255)
+                )
+                paint.style = Paint.Style.FILL
+                paint.color = 0xFF171A20.toInt()
+                canvas.drawRoundRect(HIT_THEME_PILL, 22f, 22f, paint)
+                paint.style = Paint.Style.STROKE
+                paint.strokeWidth = 1.2f
+                paint.color = HAIRLINE
+                canvas.drawRoundRect(HIT_THEME_PILL, 22f, 22f, paint)
 
-            text.typeface = bold
-            text.textSize = 17f
-            text.color = RED
-            text.textAlign = Paint.Align.CENTER
-            text.letterSpacing = 0.08f
-            canvas.drawText("C · DOT", HIT_THEME_PILL.centerX(), cy + 6f, text)
-            text.letterSpacing = 0f
+                text.typeface = bold
+                text.textSize = 17f
+                text.color = RED
+                text.textAlign = Paint.Align.CENTER
+                text.letterSpacing = 0.08f
+                canvas.drawText("C · DOT", HIT_THEME_PILL.centerX(), cy + 6f, text)
+                text.letterSpacing = 0f
+                canvas.restoreToCount(layer)
+            }
         }
     }
 }

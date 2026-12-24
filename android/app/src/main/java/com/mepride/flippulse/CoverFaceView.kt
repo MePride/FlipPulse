@@ -13,20 +13,24 @@ import android.view.View
 import android.view.animation.DecelerateInterpolator
 import androidx.interpolator.view.animation.FastOutSlowInInterpolator
 import kotlin.math.PI
+import kotlin.math.abs
 import kotlin.math.cos
 import kotlin.math.min
 import kotlin.math.sin
 
 /**
- * FlipPulse cover face with silky 60fps transitions AND invisible OLED burn-in protection:
+ * FlipPulse cover face with silky 60fps transitions, auto-hiding theme button,
+ * and invisible hardware-grade OLED burn-in protection:
+ *  - Auto-hiding theme switch pill: stays cleanly hidden at rest; tapping reveals it smoothly
+ *    for 5.5s so you can cycle themes (C · DOT -> F · CRT -> G · E-INK -> B · GLASS), then fades away
  *  - Smooth 620-720ms ease-in-out interpolation on RAM / CPU / Disk / Codex progress updates
  *  - Calm 2.8s ambient pulse ONLY on live status dots (zero layout jumping)
- *  - Smooth 360° spin on refresh tap & clean 260ms cross-fade when switching themes B <-> C
+ *  - Smooth 360° spin on refresh tap & clean 260ms cross-fade when switching themes
  *  - Hardware-grade OLED Burn-In Guard (when enabled on Cover Desk Mode):
- *      1. Imperceptible Lissajous sub-pixel orbit (±5px over 6 minutes, ~0.09px/s — zero jump)
+ *      1. Imperceptible 3:2 Lissajous sub-pixel weave (±5px × ±4.5px over 10 min, ~0.10px/s)
  *      2. Safe 0.985x inset margin so shifted pixels never clip edges or touch camera cutout
- *      3. Idle Ambient Luminance Guard: smoothly dims bright pixels to ~68% after 90s idle
- *         (pure OLED black stays #000000); instant 240ms wake-to-100% on any tap
+ *      3. Idle Ambient Luminance Guard: smoothly dims bright peaks after 90s idle
+ *         (68% dark themes, 54% light E-Ink paper); instant 240ms wake-to-100% on any tap
  *      4. Periodic Silent Pixel Rest: every 15 min idle, soft 2.2s fade to pure black & back
  *      5. Thermal-aware ambient tick: 10fps active / 4fps idle (60fps on any real animation)
  */
@@ -42,9 +46,12 @@ class CoverFaceView @JvmOverloads constructor(
         private const val ORBIT_SAFE_SCALE = 0.985f
 
         private const val IDLE_DIM_DELAY_MS = 90_000L        // 90s without touch -> Ambient Guard
-        private const val IDLE_DIM_BRIGHTNESS = 0.68f        // ~55% lower OLED subpixel wear
+        private const val IDLE_DIM_DARK = 0.68f              // ~55% lower OLED wear on dark themes
+        private const val IDLE_DIM_LIGHT_EINK = 0.54f        // extra gentle OLED wear on warm paper theme
         private const val PIXEL_REST_INTERVAL_MS = 900_000L  // 15 min continuous idle -> soft black rest
         private const val PIXEL_REST_DURATION_MS = 2_200L    // 800ms down, 600ms black, 800ms up
+
+        private const val THEME_BTN_AUTO_HIDE_MS = 5_500L    // Auto-hide theme pill 5.5s after last tap
 
         private const val TICK_ACTIVE_MS = 100L              // 10fps gentle breathing when active
         private const val TICK_IDLE_MS = 250L                // 4fps ultra-cool thermal mode when idle
@@ -57,7 +64,7 @@ class CoverFaceView @JvmOverloads constructor(
     private var snapshot: TelemetrySnapshot? = null
     private var error: String = ""
     private var lastSyncMs: Long = 0L
-    private var theme: CoverTheme = CoverTheme.APPLE_GLASS
+    private var theme: CoverTheme = CoverTheme.NOTHING_DOT
     private var rotationDeg: Int = 0
     private var burnInGuardEnabled: Boolean = false
 
@@ -72,13 +79,21 @@ class CoverFaceView @JvmOverloads constructor(
     private var refreshSpinDeg = 0f
     private var contentAlpha = 1f
 
+    // Auto-hiding theme button state (hidden by default at rest, reveals on tap)
+    private var themeButtonAlpha = 0f
+    private var themeButtonVisible = false
+    private var themeButtonAnimator: ValueAnimator? = null
+    private val autoHideThemeButtonRunnable = Runnable {
+        setThemeButtonVisible(false, animate = true)
+    }
+
     // OLED Burn-In Guard state
     private var attachEpochMs = SystemClock.uptimeMillis()
     private var lastInteractionMs = SystemClock.uptimeMillis()
     private var lastPixelRestMs = SystemClock.uptimeMillis()
     private var isAmbientDimmed = false
     private var isPixelResting = false
-    private var brightnessScale = 1f       // 1.0 = full, 0.68 = ambient guard
+    private var brightnessScale = 1f       // 1.0 = full, 0.68/0.54 = ambient guard
     private var restVeilMultiplier = 1f    // 1.0 = visible, 0.0 = pure OLED black rest
     private var orbitX = 0f
     private var orbitY = 0f
@@ -112,7 +127,8 @@ class CoverFaceView @JvmOverloads constructor(
                 val idleMs = now - lastInteractionMs
                 if (!isAmbientDimmed && idleMs >= IDLE_DIM_DELAY_MS) {
                     isAmbientDimmed = true
-                    animateBrightnessTo(IDLE_DIM_BRIGHTNESS, 2_400L)
+                    val targetDim = if (theme == CoverTheme.E_INK_PIXEL) IDLE_DIM_LIGHT_EINK else IDLE_DIM_DARK
+                    animateBrightnessTo(targetDim, 2_400L)
                 }
 
                 if (isAmbientDimmed && !isPixelResting && (now - lastPixelRestMs) >= PIXEL_REST_INTERVAL_MS) {
@@ -143,28 +159,38 @@ class CoverFaceView @JvmOverloads constructor(
             }
 
             override fun onSingleTapUp(e: MotionEvent): Boolean {
+                val wasButtonReady = themeButtonVisible && themeButtonAlpha >= 0.35f
                 touchPts[0] = e.x
                 touchPts[1] = e.y
-                if (drawMatrix.invert(inverseMatrix)) {
+                val mapped = drawMatrix.invert(inverseMatrix)
+                if (mapped) {
                     inverseMatrix.mapPoints(touchPts)
-                    val cx = touchPts[0]
-                    val cy = touchPts[1]
-                    if (CoverCanvasRenderer.HIT_THEME_PILL.contains(cx, cy)) {
-                        onThemeToggled?.invoke()
-                        return true
-                    }
-                    if (CoverCanvasRenderer.HIT_SYNC_PILL.contains(cx, cy)) {
-                        triggerRefreshSpin()
-                        onRefreshRequested?.invoke()
-                        return true
-                    }
                 }
-                triggerRefreshSpin()
-                onRefreshRequested?.invoke()
+                val cx = touchPts[0]
+                val cy = touchPts[1]
+
+                // Always reveal / extend the auto-hiding theme button on any tap
+                revealThemeButtonTemporarily()
+
+                if (mapped && wasButtonReady && CoverCanvasRenderer.HIT_THEME_PILL.contains(cx, cy)) {
+                    onThemeToggled?.invoke()
+                    return true
+                }
+                if (mapped && CoverCanvasRenderer.HIT_SYNC_PILL.contains(cx, cy)) {
+                    triggerRefreshSpin()
+                    onRefreshRequested?.invoke()
+                    return true
+                }
+                // First tap while button was hidden cleanly reveals the button; subsequent tap outside also refreshes
+                if (wasButtonReady) {
+                    triggerRefreshSpin()
+                    onRefreshRequested?.invoke()
+                }
                 return true
             }
 
             override fun onLongPress(e: MotionEvent) {
+                revealThemeButtonTemporarily()
                 onLongPressRotate?.invoke()
             }
         }
@@ -172,8 +198,45 @@ class CoverFaceView @JvmOverloads constructor(
 
     init {
         setBackgroundColor(Color.BLACK)
-        // Software layer for BlurMaskFilter compatibility on outer bloom; throttled ambient tick keeps thermals cool
+        // Software layer for BlurMaskFilter compatibility on bloom; throttled ambient tick keeps thermals cool
         setLayerType(LAYER_TYPE_SOFTWARE, null)
+    }
+
+    fun revealThemeButtonTemporarily() {
+        removeCallbacks(autoHideThemeButtonRunnable)
+        setThemeButtonVisible(true, animate = true)
+        postDelayed(autoHideThemeButtonRunnable, THEME_BTN_AUTO_HIDE_MS)
+    }
+
+    fun hideThemeButtonImmediately() {
+        removeCallbacks(autoHideThemeButtonRunnable)
+        setThemeButtonVisible(false, animate = false)
+    }
+
+    private fun setThemeButtonVisible(visible: Boolean, animate: Boolean) {
+        themeButtonVisible = visible
+        val target = if (visible) 1f else 0f
+        if (!animate) {
+            themeButtonAnimator?.cancel()
+            themeButtonAlpha = target
+            invalidate()
+            return
+        }
+        if (abs(themeButtonAlpha - target) < 0.01f) {
+            themeButtonAlpha = target
+            invalidate()
+            return
+        }
+        themeButtonAnimator?.cancel()
+        themeButtonAnimator = ValueAnimator.ofFloat(themeButtonAlpha, target).apply {
+            duration = if (visible) 220L else 360L
+            interpolator = FastOutSlowInInterpolator()
+            addUpdateListener {
+                themeButtonAlpha = it.animatedValue as Float
+                invalidate()
+            }
+            start()
+        }
     }
 
     fun setBurnInGuardEnabled(enabled: Boolean) {
@@ -284,7 +347,7 @@ class CoverFaceView @JvmOverloads constructor(
     private fun animateBrightnessTo(target: Float, durMs: Long) {
         dimAnimator?.cancel()
         val start = brightnessScale
-        if (kotlin.math.abs(start - target) < 0.005f) {
+        if (abs(start - target) < 0.005f) {
             brightnessScale = target
             invalidate()
             return
@@ -367,9 +430,11 @@ class CoverFaceView @JvmOverloads constructor(
 
     override fun onDetachedFromWindow() {
         stopAmbientTicker()
+        removeCallbacks(autoHideThemeButtonRunnable)
         metricAnimator?.cancel()
         spinAnimator?.cancel()
         themeAnimator?.cancel()
+        themeButtonAnimator?.cancel()
         dimAnimator?.cancel()
         restAnimator?.cancel()
         super.onDetachedFromWindow()
@@ -382,6 +447,7 @@ class CoverFaceView @JvmOverloads constructor(
             startAmbientTicker()
         } else {
             stopAmbientTicker()
+            hideThemeButtonImmediately()
         }
     }
 
@@ -408,7 +474,6 @@ class CoverFaceView @JvmOverloads constructor(
 
         val effectiveLuminance = (brightnessScale * restVeilMultiplier).coerceIn(0f, 1f)
         if (effectiveLuminance <= 0.004f) {
-            // Pure OLED black during pixel rest — zero subpixel current
             canvas.drawColor(Color.BLACK)
             return
         }
@@ -452,6 +517,7 @@ class CoverFaceView @JvmOverloads constructor(
                 animCodexPct = curCodex,
                 pulseAlpha = pulseAlpha,
                 refreshSpinDeg = refreshSpinDeg,
+                themeButtonAlpha = themeButtonAlpha,
             )
         )
 
@@ -460,7 +526,7 @@ class CoverFaceView @JvmOverloads constructor(
         }
         canvas.restoreToCount(saveCount)
 
-        // Zero-allocation OLED luminance attenuation veil: pure #000000 stays #000000, bright peaks gently attenuate
+        // Zero-allocation OLED luminance attenuation veil: pure #000000 stays #000000
         if (effectiveLuminance < 0.996f) {
             val dimAlpha = ((1f - effectiveLuminance) * 255f).toInt().coerceIn(0, 255)
             canvas.drawColor(Color.argb(dimAlpha, 0, 0, 0))

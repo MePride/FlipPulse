@@ -69,7 +69,7 @@ object PulsePrefs {
     }
 
     fun getTheme(context: Context): CoverTheme {
-        val raw = prefs(context).getString(KEY_THEME, CoverTheme.APPLE_GLASS.id)
+        val raw = prefs(context).getString(KEY_THEME, CoverTheme.NOTHING_DOT.id)
         return CoverTheme.fromId(raw)
     }
 
@@ -78,11 +78,7 @@ object PulsePrefs {
     }
 
     fun toggleTheme(context: Context): CoverTheme {
-        val next = if (getTheme(context) == CoverTheme.APPLE_GLASS) {
-            CoverTheme.NOTHING_DOT
-        } else {
-            CoverTheme.APPLE_GLASS
-        }
+        val next = getTheme(context).next()
         setTheme(context, next)
         return next
     }

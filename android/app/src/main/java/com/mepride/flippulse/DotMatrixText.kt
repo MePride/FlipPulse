@@ -5,18 +5,25 @@ import android.graphics.Paint
 import java.util.Locale
 
 enum class CoverTheme(val id: String, val chipLabel: String, val displayName: String) {
-    APPLE_GLASS("glass", "GLASS", "Apple Glass (B)"),
-    NOTHING_DOT("nothing", "DOT", "Nothing Dot (C)");
+    NOTHING_DOT("nothing", "C · DOT", "Nothing Dot (C)"),
+    CRT_TERMINAL("crt", "F · CRT", "CRT Terminal (F)"),
+    E_INK_PIXEL("eink", "G · E-INK", "E-Ink Pixel (G)"),
+    APPLE_GLASS("glass", "B · GLASS", "Apple Glass (B)");
+
+    fun next(): CoverTheme {
+        val list = entries
+        return list[(ordinal + 1) % list.size]
+    }
 
     companion object {
         fun fromId(id: String?): CoverTheme =
-            entries.firstOrNull { it.id.equals(id, ignoreCase = true) } ?: APPLE_GLASS
+            entries.firstOrNull { it.id.equals(id, ignoreCase = true) } ?: NOTHING_DOT
     }
 }
 
 /**
- * Crisp 5x7 dot-matrix vector glyph renderer for Nothing OS Theme C.
- * Zero external font assets needed — renders razor-sharp circular LED dots at any scale.
+ * Crisp 5x7 dot-matrix / pixel-matrix vector glyph renderer for Nothing OS (dots)
+ * and Retro CRT / E-Ink (crisp squares). Zero external font files needed.
  */
 object DotMatrixText {
 
@@ -62,6 +69,9 @@ object DotMatrixText {
         '/' to intArrayOf(0b00001, 0b00010, 0b00010, 0b00100, 0b01000, 0b01000, 0b10000),
         '%' to intArrayOf(0b11001, 0b11010, 0b00010, 0b00100, 0b01000, 0b01011, 0b10011),
         '-' to intArrayOf(0b00000, 0b00000, 0b00000, 0b11111, 0b00000, 0b00000, 0b00000),
+        '>' to intArrayOf(0b10000, 0b01000, 0b00100, 0b00010, 0b00100, 0b01000, 0b10000),
+        '[' to intArrayOf(0b01110, 0b01000, 0b01000, 0b01000, 0b01000, 0b01000, 0b01110),
+        ']' to intArrayOf(0b01110, 0b00010, 0b00010, 0b00010, 0b00010, 0b00010, 0b01110),
         ' ' to intArrayOf(0b00000, 0b00000, 0b00000, 0b00000, 0b00000, 0b00000, 0b00000),
     )
 
@@ -92,6 +102,7 @@ object DotMatrixText {
         paint: Paint,
         alignRight: Boolean = false,
         charGap: Float = pitch * 1.4f,
+        squarePixels: Boolean = false,
     ) {
         val upper = text.uppercase(Locale.US)
         var cursorX = if (alignRight) x - measureWidth(upper, pitch, charGap) else x
@@ -105,12 +116,19 @@ object DotMatrixText {
                 for (c in 0 until cols) {
                     val bitIdx = 4 - (c + colOffset)
                     if (((bits shr bitIdx) and 1) == 1) {
-                        canvas.drawCircle(
-                            cursorX + c * pitch + dotRadius,
-                            top + r * pitch + dotRadius,
-                            dotRadius,
-                            paint
-                        )
+                        val cx = cursorX + c * pitch + dotRadius
+                        val cy = top + r * pitch + dotRadius
+                        if (squarePixels) {
+                            canvas.drawRect(
+                                cx - dotRadius,
+                                cy - dotRadius,
+                                cx + dotRadius,
+                                cy + dotRadius,
+                                paint
+                            )
+                        } else {
+                            canvas.drawCircle(cx, cy, dotRadius, paint)
+                        }
                     }
                 }
             }
