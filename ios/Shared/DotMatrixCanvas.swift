@@ -296,7 +296,7 @@ struct SquircleTripleGauge: View, Animatable {
             lineWidth: width,
             lineCap: dashedActive ? .butt : .round,
             lineJoin: .round,
-            dash: dashedActive ? [3, 2.5] : []
+            dash: dashedActive ? [2.0, 2.0] : []
         )
         ctx.stroke(trimmed, with: .color(active), style: activeStyle)
     }

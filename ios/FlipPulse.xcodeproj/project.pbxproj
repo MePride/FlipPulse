@@ -53,10 +53,8 @@
 		235997CF453699189FE7740F /* FlipPulse.app */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.application; path = FlipPulse.app; sourceTree = BUILT_PRODUCTS_DIR; };
 		361CE888E3BA798B39FC41BF /* StandByWidgets.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = StandByWidgets.swift; sourceTree = "<group>"; };
 		4678BF2CD03FE885E296C834 /* SettingsSheetView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SettingsSheetView.swift; sourceTree = "<group>"; };
-		49503676EBF6B5062F14ED4E /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist; path = Info.plist; sourceTree = "<group>"; };
 		4A39038409ABABD05F2F9A2C /* FlipPulseWidgets.appex */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = "wrapper.app-extension"; path = FlipPulseWidgets.appex; sourceTree = BUILT_PRODUCTS_DIR; };
 		4D2FF261E71972936825B947 /* FlipPulseApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FlipPulseApp.swift; sourceTree = "<group>"; };
-		4D6E9A9C001C4D049CADB0BB /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist; path = Info.plist; sourceTree = "<group>"; };
 		645F6910BD6C90C8F95E43CD /* FlipPulseWidgetsBundle.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FlipPulseWidgetsBundle.swift; sourceTree = "<group>"; };
 		84F8F0AD1DAF41C956B339D6 /* PulseStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PulseStore.swift; sourceTree = "<group>"; };
 		8697D8737957CBCAC153E865 /* DuoTentDashboardView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DuoTentDashboardView.swift; sourceTree = "<group>"; };
@@ -84,7 +82,6 @@
 			isa = PBXGroup;
 			children = (
 				645F6910BD6C90C8F95E43CD /* FlipPulseWidgetsBundle.swift */,
-				49503676EBF6B5062F14ED4E /* Info.plist */,
 				361CE888E3BA798B39FC41BF /* StandByWidgets.swift */,
 			);
 			path = FlipPulseWidgets;
@@ -135,7 +132,6 @@
 			children = (
 				8697D8737957CBCAC153E865 /* DuoTentDashboardView.swift */,
 				4D2FF261E71972936825B947 /* FlipPulseApp.swift */,
-				4D6E9A9C001C4D049CADB0BB /* Info.plist */,
 				4678BF2CD03FE885E296C834 /* SettingsSheetView.swift */,
 			);
 			path = FlipPulse;

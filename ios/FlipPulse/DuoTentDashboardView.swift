@@ -45,7 +45,7 @@ struct DuoTentDashboardView: View {
             }()
 
             GeometryReader { geo in
-                let isLandscape = geo.size.width > geo.size.height * 1.08
+                let isLandscape = geo.size.width > geo.size.height * 1.05
                 ZStack {
                     pal.bg.ignoresSafeArea()
 
@@ -56,11 +56,12 @@ struct DuoTentDashboardView: View {
 
                     Group {
                         if isLandscape {
-                            landscapeDuoLayout(size: geo.size, pal: pal, pulse: pulse)
+                            landscapeDuoLayout(size: geo.size, safeArea: geo.safeAreaInsets, pal: pal, pulse: pulse)
                         } else {
                             portraitCompactLayout(size: geo.size, pal: pal, pulse: pulse)
                         }
                     }
+                    .frame(width: geo.size.width, height: geo.size.height)
                     .scaleEffect(store.burnInGuard ? 0.986 : 1.0)
                     .offset(x: orbitX, y: orbitY)
 
@@ -104,8 +105,10 @@ struct DuoTentDashboardView: View {
     // MARK: - Layout 1: iPhone Duo Widescreen Landscape Tent Mode (678 x 466 pt)
 
     @ViewBuilder
-    private func landscapeDuoLayout(size: CGSize, pal: ThemePalette, pulse: Double) -> some View {
+    private func landscapeDuoLayout(size: CGSize, safeArea: EdgeInsets, pal: ThemePalette, pulse: Double) -> some View {
         let pad: CGFloat = max(12, min(18, size.width * 0.02))
+        let leadingPad: CGFloat = safeArea.leading > 20 ? 4 : pad
+        let trailingPad: CGFloat = safeArea.trailing > 20 ? 4 : pad
         let showTopBar = store.states.count >= 2
         let active = store.activeState
 
@@ -128,7 +131,7 @@ struct DuoTentDashboardView: View {
             }
 
             HStack(alignment: .top, spacing: 16) {
-                // LEFT COLUMN (~44%): Dot-matrix Host Title + Big Squircle Triple Gauge + Dot-matrix RAM/CPU/DISK + Bottom Sync Pill
+                // LEFT COLUMN (~43%): Dot-matrix Host Title + Centered Big Squircle Triple Gauge + Dot-matrix RAM/CPU/DISK + Bottom Sync Pill
                 VStack(alignment: .leading, spacing: 8) {
                     DotMatrixTextView(
                         text: (active?.shortName ?? "MAC STUDIO").prefix(11).uppercased(),
@@ -140,30 +143,33 @@ struct DuoTentDashboardView: View {
 
                     Spacer(minLength: 2)
 
-                    SquircleTripleGauge(
-                        ramPct: Double(active?.ramPct ?? 0),
-                        cpuPct: Double(active?.cpuPct ?? 0),
-                        diskPct: Double(active?.diskPct ?? 0),
-                        theme: store.theme
-                    )
-                    .frame(maxWidth: .infinity)
-                    .aspectRatio(1, contentMode: .fit)
-                    .frame(maxHeight: size.height * (showTopBar ? 0.42 : 0.50))
-                    .animation(.easeInOut(duration: 0.62), value: active?.ramPct)
-                    .animation(.easeInOut(duration: 0.62), value: active?.cpuPct)
-                    .animation(.easeInOut(duration: 0.62), value: active?.diskPct)
+                    HStack {
+                        Spacer(minLength: 0)
+                        SquircleTripleGauge(
+                            ramPct: Double(active?.ramPct ?? 0),
+                            cpuPct: Double(active?.cpuPct ?? 0),
+                            diskPct: Double(active?.diskPct ?? 0),
+                            theme: store.theme
+                        )
+                        .aspectRatio(1, contentMode: .fit)
+                        .frame(maxHeight: size.height * (showTopBar ? 0.42 : 0.50))
+                        .animation(.easeInOut(duration: 0.62), value: active?.ramPct)
+                        .animation(.easeInOut(duration: 0.62), value: active?.cpuPct)
+                        .animation(.easeInOut(duration: 0.62), value: active?.diskPct)
+                        Spacer(minLength: 0)
+                    }
 
                     Spacer(minLength: 2)
 
                     // Dot-matrix telemetry stack (matches concept_duo_1_desk_nothing.png with red CPU highlight!)
                     telemetryStack(active: active, pal: pal, compact: size.height < 420)
 
-                    // Bottom-left Sync Pill + auto-hiding Theme & Settings pills
+                    // Bottom-left Sync Pill + auto-hiding Theme, Rotate & Settings pills
                     footerPills(active: active, pal: pal, pulse: pulse)
                 }
-                .frame(width: (size.width - pad * 2 - 16) * 0.43)
+                .frame(width: (size.width - leadingPad - trailingPad - 16) * 0.43)
 
-                // RIGHT COLUMN (~56%): AI Quotas 3-column Card + 4-Row Sessions Card
+                // RIGHT COLUMN (~57%): AI Quotas 3-column Card + 4-Row Sessions Card
                 VStack(spacing: 12) {
                     aiQuotasCard(active: active, pal: pal, pulse: pulse)
                         .frame(height: max(112, min(142, size.height * 0.30)))
@@ -174,8 +180,9 @@ struct DuoTentDashboardView: View {
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
             }
         }
-        .padding(.horizontal, pad)
-        .padding(.vertical, max(10, pad * 0.72))
+        .padding(.leading, leadingPad)
+        .padding(.trailing, trailingPad)
+        .padding(.vertical, max(8, pad * 0.65))
     }
 
     // MARK: - Adaptive Portrait Fallback (when held vertically)
@@ -471,6 +478,22 @@ struct DuoTentDashboardView: View {
 
                 Button {
                     markInteraction()
+                    revealControlsTemporarily()
+                    toggleLandscapeOrientation()
+                } label: {
+                    Image(systemName: "rectangle.portrait.rotate")
+                        .font(.system(size: 12, weight: .semibold))
+                        .foregroundStyle(pal.primaryText)
+                        .padding(.horizontal, 9)
+                        .padding(.vertical, 7)
+                        .background(Capsule().fill(pal.cardBg))
+                        .overlay(Capsule().stroke(pal.border, lineWidth: 1.1))
+                }
+                .buttonStyle(.plain)
+                .transition(.opacity.combined(with: .scale(scale: 0.92)))
+
+                Button {
+                    markInteraction()
                     showSettings = true
                 } label: {
                     Image(systemName: "slider.horizontal.3")
@@ -489,6 +512,13 @@ struct DuoTentDashboardView: View {
     }
 
     // MARK: - Helpers
+
+    private func toggleLandscapeOrientation() {
+        guard let scene = UIApplication.shared.connectedScenes.first as? UIWindowScene else { return }
+        let isCurrentlyLandscape = scene.interfaceOrientation.isLandscape
+        let target: UIInterfaceOrientationMask = isCurrentlyLandscape ? .portrait : .landscapeRight
+        scene.requestGeometryUpdate(.iOS(interfaceOrientations: target)) { _ in }
+    }
 
     private func markInteraction() {
         lastInteraction = Date()
@@ -558,19 +588,21 @@ struct FleetTopBarView: View {
                     onSelect(host.config.id)
                 } label: {
                     VStack(alignment: .leading, spacing: 5) {
-                        HStack(spacing: 5) {
+                        HStack(spacing: 4) {
                             Circle()
                                 .fill(host.isOnline ? (host.activeAiCount > 0 ? pal.accent.opacity(pulse) : fgTitle) : pal.mutedText.opacity(0.45))
-                                .frame(width: 6.5, height: 6.5)
+                                .frame(width: 6, height: 6)
                             Text(host.shortName.uppercased())
-                                .font(.system(size: 12, weight: .bold, design: theme == .crt || theme == .eink ? .monospaced : .default))
+                                .font(.system(size: 11.5, weight: .bold, design: theme == .crt || theme == .eink ? .monospaced : .default))
                                 .foregroundStyle(fgTitle)
                                 .lineLimit(1)
+                                .minimumScaleFactor(0.75)
                             Spacer(minLength: 2)
                             if !isSelected {
                                 Text(!host.isOnline ? "OFF" : (host.activeAiCount > 0 ? "\(host.activeAiCount) AI" : "IDLE"))
-                                    .font(.system(size: 10.5, weight: .medium, design: .monospaced))
+                                    .font(.system(size: 10, weight: .medium, design: .monospaced))
                                     .foregroundStyle(host.isOnline && host.activeAiCount > 0 ? fgTitle : fgMuted)
+                                    .fixedSize()
                             }
                         }
 
@@ -595,8 +627,8 @@ struct FleetTopBarView: View {
                             }
                         }
                     }
-                    .padding(.horizontal, 10)
-                    .padding(.vertical, 8)
+                    .padding(.horizontal, 8)
+                    .padding(.vertical, 7)
                     .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
                     .background(
                         RoundedRectangle(cornerRadius: max(4, pal.cornerRadius - 4), style: .continuous)

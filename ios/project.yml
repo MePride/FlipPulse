@@ -18,11 +18,12 @@ targets:
     platform: iOS
     sources:
       - path: FlipPulse
+        excludes:
+          - Info.plist
       - path: Shared
-    info:
-      path: FlipPulse/Info.plist
     settings:
       base:
+        INFOPLIST_FILE: FlipPulse/Info.plist
         PRODUCT_BUNDLE_IDENTIFIER: com.mepride.flippulse
         PRODUCT_NAME: FlipPulse
         SUPPORTS_MACCATALYST: NO
@@ -36,11 +37,12 @@ targets:
     platform: iOS
     sources:
       - path: FlipPulseWidgets
+        excludes:
+          - Info.plist
       - path: Shared
-    info:
-      path: FlipPulseWidgets/Info.plist
     settings:
       base:
+        INFOPLIST_FILE: FlipPulseWidgets/Info.plist
         PRODUCT_BUNDLE_IDENTIFIER: com.mepride.flippulse.widgets
         PRODUCT_NAME: FlipPulseWidgets
         CODE_SIGN_STYLE: Automatic
