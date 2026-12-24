@@ -26,6 +26,9 @@ import subprocess
 import sys
 import threading
 import time
+import urllib.error
+import urllib.request
+from datetime import datetime, timezone
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from typing import Any
@@ -394,14 +397,358 @@ def collect_cpu_and_proc_counts() -> tuple[dict[str, Any], dict[str, dict[str, A
     return cpu_info, focused
 
 
+def parse_iso_reset_short(iso_str: str | None) -> str:
+    if not iso_str:
+        return ""
+    try:
+        s = str(iso_str).strip().replace("Z", "+00:00")
+        dt = datetime.fromisoformat(s)
+        if dt.tzinfo is None:
+            dt = dt.replace(tzinfo=timezone.utc)
+        delta = int(dt.timestamp() - time.time())
+        return format_duration_short(delta)
+    except Exception:
+        return ""
+
+
+def _find_agy_bin() -> str:
+    candidates = [
+        shutil.which("agy") or "",
+        "/opt/homebrew/bin/agy",
+        "/usr/local/bin/agy",
+        str(Path.home() / ".gemini" / "bin" / "agy"),
+        str(Path.home() / ".local" / "bin" / "agy"),
+    ]
+    for c in candidates:
+        if c and os.path.exists(c):
+            return c
+    return ""
+
+
+def fetch_antigravity_live_quotas() -> tuple[dict[str, Any], dict[str, Any]]:
+    """
+    Runs `agy usage --json` and returns:
+      (antigravity_gemini_quota, antigravity_3p_claude_quota)
+    """
+    agy_q: dict[str, Any] = {}
+    claude_3p_q: dict[str, Any] = {}
+    agy_bin = _find_agy_bin()
+    if not agy_bin:
+        return agy_q, claude_3p_q
+    raw = run_cmd([agy_bin, "usage", "--json"], timeout=12.0)
+    if not raw:
+        return agy_q, claude_3p_q
+    try:
+        idx = raw.find("{")
+        if idx > 0:
+            raw = raw[idx:]
+        data = json.loads(raw)
+        groups = ((data.get("command") or {}).get("data") or {}).get("groups") or []
+        for g in groups:
+            gname = str(g.get("name") or "").lower()
+            buckets = g.get("buckets") or []
+            weekly_rem: float | None = None
+            weekly_reset = ""
+            five_h_rem: float | None = None
+            five_h_reset = ""
+            for b in buckets:
+                win = str(b.get("window") or b.get("id") or "").lower()
+                frac = b.get("remaining_fraction")
+                if frac is None:
+                    continue
+                pct = max(0.0, min(100.0, round(float(frac) * 100.0, 1)))
+                rst = parse_iso_reset_short(b.get("reset_time"))
+                if "week" in win or "7d" in win:
+                    weekly_rem = pct
+                    weekly_reset = rst
+                elif "5h" in win or "hour" in win:
+                    five_h_rem = pct
+                    five_h_reset = rst
+
+            target = claude_3p_q if ("claude" in gname or "3p" in gname) else agy_q
+            if weekly_rem is not None:
+                target["weekly_remaining_percent"] = weekly_rem
+                target["weekly_label"] = f"周 {round(weekly_rem)}%"
+                target["weekly_reset"] = weekly_reset
+            if five_h_rem is not None:
+                target["five_hour_remaining_percent"] = five_h_rem
+                target["monthly_label"] = f"5h {round(five_h_rem)}%"
+                target["five_hour_reset"] = five_h_reset
+            primary = weekly_rem if weekly_rem is not None else five_h_rem
+            if primary is not None:
+                target["remaining_percent"] = primary
+                target["reset_label"] = weekly_reset or five_h_reset
+                parts = []
+                if weekly_rem is not None:
+                    parts.append(f"周{round(weekly_rem)}%")
+                if five_h_rem is not None:
+                    parts.append(f"5h {round(five_h_rem)}%")
+                target["sub_label"] = " · ".join(parts)
+                target["source"] = "agy-3p" if target is claude_3p_q else "agy"
+    except Exception:
+        pass
+    return agy_q, claude_3p_q
+
+
+def fetch_codex_live_usage() -> dict[str, Any]:
+    """Queries live ChatGPT Codex usage (`wham/usage`) via ~/.codex/auth.json."""
+    out: dict[str, Any] = {}
+    auth_path = Path.home() / ".codex" / "auth.json"
+    if not auth_path.exists():
+        return out
+    try:
+        auth = json.loads(auth_path.read_text(encoding="utf-8", errors="ignore"))
+        tokens = auth.get("tokens") if isinstance(auth.get("tokens"), dict) else {}
+        access_token = str(tokens.get("access_token") or "").strip()
+        account_id = str(tokens.get("account_id") or "").strip()
+        if not access_token:
+            return out
+        headers = {
+            "Authorization": f"Bearer {access_token}",
+            "User-Agent": "codex-cli",
+        }
+        if account_id:
+            headers["ChatGPT-Account-Id"] = account_id
+        req = urllib.request.Request("https://chatgpt.com/backend-api/wham/usage", headers=headers)
+        with urllib.request.urlopen(req, timeout=6.0) as resp:
+            if resp.status != 200:
+                return out
+            data = json.loads(resp.read().decode("utf-8", errors="ignore"))
+
+        rl = data.get("rate_limit") or {}
+        windows = [w for w in (rl.get("primary_window"), rl.get("secondary_window")) if isinstance(w, dict)]
+        weekly_rem: float | None = None
+        weekly_reset = ""
+        monthly_rem: float | None = None
+        five_h_rem: float | None = None
+        fallback_rem: float | None = None
+        fallback_reset = ""
+
+        for w in windows:
+            used = w.get("used_percent")
+            if used is None:
+                continue
+            rem = max(0.0, min(100.0, round(100.0 - float(used), 1)))
+            secs = int(w.get("limit_window_seconds") or 0)
+            rst = format_duration_short(int(w.get("reset_after_seconds") or 0))
+            if not rst and w.get("reset_at"):
+                rst = format_duration_short(int(w["reset_at"]) - int(time.time()))
+            if secs >= 86400 * 25:
+                monthly_rem = rem
+            elif secs >= 86400 * 4:
+                weekly_rem = rem
+                weekly_reset = rst
+            elif secs > 0:
+                five_h_rem = rem
+                if not fallback_reset:
+                    fallback_reset = rst
+            if fallback_rem is None:
+                fallback_rem = rem
+                if not fallback_reset:
+                    fallback_reset = rst
+
+        credits = data.get("credits") or {}
+        bal_f: float | None = None
+        if credits.get("balance") is not None:
+            try:
+                bal_f = round(float(credits["balance"]), 2)
+                out["credits_usd"] = bal_f
+            except (TypeError, ValueError):
+                pass
+
+        if weekly_rem is not None:
+            out["weekly_remaining_percent"] = weekly_rem
+            out["weekly_label"] = f"周 {round(weekly_rem)}%"
+            out["weekly_reset"] = weekly_reset
+        elif fallback_rem is not None:
+            out["weekly_remaining_percent"] = fallback_rem
+            out["weekly_label"] = f"周 {round(fallback_rem)}%"
+            out["weekly_reset"] = fallback_reset
+
+        if monthly_rem is not None:
+            out["monthly_remaining_percent"] = monthly_rem
+            out["monthly_label"] = f"月 {round(monthly_rem)}%"
+        elif bal_f is not None:
+            out["monthly_label"] = f"月 ${bal_f:.0f}"
+        elif five_h_rem is not None:
+            out["monthly_label"] = f"5h {round(five_h_rem)}%"
+
+        primary = weekly_rem if weekly_rem is not None else (monthly_rem if monthly_rem is not None else fallback_rem)
+        if primary is not None:
+            out["remaining_percent"] = primary
+            out["reset_label"] = weekly_reset or fallback_reset
+            parts = []
+            if out.get("weekly_label"):
+                parts.append(str(out["weekly_label"]).replace(" ", ""))
+            if out.get("monthly_label"):
+                parts.append(str(out["monthly_label"]).replace(" ", ""))
+            out["sub_label"] = " · ".join(parts)
+            out["plan"] = str(data.get("plan_type") or "")
+            out["source"] = "wham"
+    except Exception:
+        pass
+    return out
+
+
+def _read_claude_oauth_token() -> tuple[str, str]:
+    """Reads Claude Code OAuth accessToken & plan from macOS Keychain or ~/.claude/.credentials.json."""
+    if sys.platform == "darwin":
+        raw = run_cmd(["security", "find-generic-password", "-s", "Claude Code-credentials", "-w"], timeout=2.0)
+        if raw:
+            try:
+                d = json.loads(raw)
+                oa = d.get("claudeAiOauth") if isinstance(d.get("claudeAiOauth"), dict) else {}
+                tok = str(oa.get("accessToken") or "").strip()
+                plan = str(oa.get("subscriptionType") or "").strip()
+                if tok:
+                    return tok, plan
+            except Exception:
+                pass
+    cred_path = Path.home() / ".claude" / ".credentials.json"
+    if cred_path.exists():
+        try:
+            d = json.loads(cred_path.read_text(encoding="utf-8", errors="ignore"))
+            oa = d.get("claudeAiOauth") if isinstance(d.get("claudeAiOauth"), dict) else {}
+            tok = str(oa.get("accessToken") or "").strip()
+            plan = str(oa.get("subscriptionType") or "").strip()
+            if tok:
+                return tok, plan
+        except Exception:
+            pass
+    return "", ""
+
+
+def fetch_claude_live_usage() -> dict[str, Any]:
+    """Queries official Anthropic OAuth usage endpoint (`five_hour`, `seven_day`, `extra_usage`)."""
+    out: dict[str, Any] = {}
+    tok, plan = _read_claude_oauth_token()
+    if not tok:
+        return out
+    try:
+        req = urllib.request.Request(
+            "https://api.anthropic.com/api/oauth/usage",
+            headers={
+                "Authorization": f"Bearer {tok}",
+                "anthropic-beta": "oauth-2025-04-20",
+                "User-Agent": "claude-code/2.1.0",
+            },
+        )
+        with urllib.request.urlopen(req, timeout=6.0) as resp:
+            if resp.status != 200:
+                return out
+            data = json.loads(resp.read().decode("utf-8", errors="ignore"))
+
+        seven = data.get("seven_day") if isinstance(data.get("seven_day"), dict) else {}
+        five = data.get("five_hour") if isinstance(data.get("five_hour"), dict) else {}
+        extra = data.get("extra_usage") if isinstance(data.get("extra_usage"), dict) else {}
+
+        weekly_rem: float | None = None
+        weekly_reset = ""
+        if seven.get("utilization") is not None:
+            weekly_rem = max(0.0, min(100.0, round(100.0 - float(seven["utilization"]), 1)))
+            weekly_reset = parse_iso_reset_short(seven.get("resets_at"))
+            out["weekly_remaining_percent"] = weekly_rem
+            out["weekly_label"] = f"周 {round(weekly_rem)}%"
+            out["weekly_reset"] = weekly_reset
+
+        monthly_rem: float | None = None
+        if extra.get("is_enabled"):
+            if extra.get("utilization") is not None:
+                monthly_rem = max(0.0, min(100.0, round(100.0 - float(extra["utilization"]), 1)))
+                out["monthly_remaining_percent"] = monthly_rem
+                out["monthly_label"] = f"月 {round(monthly_rem)}%"
+            elif extra.get("monthly_limit") and extra.get("used_credits") is not None:
+                lim = float(extra["monthly_limit"])
+                used = float(extra["used_credits"])
+                if lim > 0:
+                    monthly_rem = max(0.0, min(100.0, round((1.0 - used / lim) * 100.0, 1)))
+                    out["monthly_remaining_percent"] = monthly_rem
+                    out["monthly_label"] = f"月 {round(monthly_rem)}%"
+
+        if not out.get("monthly_label") and five.get("utilization") is not None:
+            five_rem = max(0.0, min(100.0, round(100.0 - float(five["utilization"]), 1)))
+            out["monthly_label"] = f"5h {round(five_rem)}%"
+            if weekly_rem is None:
+                weekly_rem = five_rem
+
+        primary = weekly_rem if weekly_rem is not None else monthly_rem
+        if primary is not None:
+            out["remaining_percent"] = primary
+            out["reset_label"] = weekly_reset
+            parts = []
+            if out.get("weekly_label"):
+                parts.append(str(out["weekly_label"]).replace(" ", ""))
+            if out.get("monthly_label"):
+                parts.append(str(out["monthly_label"]).replace(" ", ""))
+            out["sub_label"] = " · ".join(parts)
+            out["plan"] = plan
+            out["source"] = "anthropic-oauth"
+    except Exception:
+        pass
+    return out
+
+
+class _LiveQuotaCache:
+    """Non-blocking background quota poller (60s TTL) for Antigravity, Codex, and Claude."""
+
+    def __init__(self, ttl_sec: float = 60.0) -> None:
+        self._ttl = ttl_sec
+        self._lock = threading.Lock()
+        self._data: dict[str, dict[str, Any]] = {"antigravity": {}, "codex": {}, "claude": {}}
+        self._started = False
+
+    def start(self) -> None:
+        if self._started:
+            return
+        self._started = True
+        threading.Thread(target=self._loop, daemon=True).start()
+
+    def _poll_once(self) -> None:
+        agy_q, claude_3p_q = fetch_antigravity_live_quotas()
+        codex_q = fetch_codex_live_usage()
+        claude_oauth_q = fetch_claude_live_usage()
+        # Use official Anthropic OAuth when available; otherwise fall back to Antigravity's Claude & GPT weekly bucket
+        claude_final = claude_oauth_q if claude_oauth_q.get("remaining_percent") is not None else claude_3p_q
+        with self._lock:
+            if agy_q:
+                self._data["antigravity"] = agy_q
+            if codex_q:
+                self._data["codex"] = codex_q
+            if claude_final:
+                self._data["claude"] = claude_final
+
+    def _loop(self) -> None:
+        while True:
+            try:
+                self._poll_once()
+            except Exception:
+                pass
+            time.sleep(self._ttl)
+
+    def get(self, qid: str) -> dict[str, Any]:
+        with self._lock:
+            return dict(self._data.get(qid) or {})
+
+
+_LIVE_QUOTA_CACHE = _LiveQuotaCache(ttl_sec=60.0)
+
+
 def collect_codex_quota_and_sessions() -> tuple[dict[str, Any], list[dict[str, Any]]]:
     quota: dict[str, Any] = {
         "remaining_percent": None,
+        "weekly_remaining_percent": None,
+        "weekly_label": "",
+        "weekly_reset": "",
+        "monthly_remaining_percent": None,
+        "monthly_label": "",
         "sub_label": "",
         "reset_label": "",
         "credits_usd": None,
         "plan": "",
     }
+    live_codex = _LIVE_QUOTA_CACHE.get("codex")
+    if live_codex:
+        quota.update(live_codex)
     sessions: list[dict[str, Any]] = []
 
     base = Path.home() / ".codex" / "sessions"
@@ -411,49 +758,59 @@ def collect_codex_quota_and_sessions() -> tuple[dict[str, Any], list[dict[str, A
     files = sorted(glob.glob(str(base / "*" / "*" / "*" / "*.jsonl")))
     now = time.time()
 
-    # Extract latest rate_limits from newest rollout files
-    for fpath in reversed(files[-8:]):
-        try:
-            with open(fpath, "r", encoding="utf-8", errors="ignore") as f:
-                lines = f.readlines()
-            for line in reversed(lines[-250:]):
-                if "rate_limits" not in line:
-                    continue
-                obj = json.loads(line)
-                payload = obj.get("payload", obj)
-                rl = payload.get("rate_limits") if isinstance(payload, dict) else None
-                if not isinstance(rl, dict):
-                    continue
-                primary = rl.get("primary") or {}
-                used_pct = primary.get("used_percent")
-                if used_pct is not None:
-                    rem = max(0.0, min(100.0, round(100.0 - float(used_pct), 1)))
-                    quota["remaining_percent"] = rem
-                    resets_at = primary.get("resets_at")
-                    if resets_at:
-                        quota["reset_label"] = format_duration_short(int(resets_at) - int(now))
-                    win_min = int(primary.get("window_minutes") or 0)
-                    win_tag = "7d" if win_min >= 10000 else (f"{win_min // 60}h" if win_min >= 60 else "")
-                    credits = rl.get("credits") or {}
-                    bal = credits.get("balance")
-                    parts = []
-                    if win_tag:
-                        parts.append(win_tag)
-                    if bal is not None:
-                        try:
-                            bal_f = float(bal)
-                            quota["credits_usd"] = round(bal_f, 2)
-                            parts.append(f"${bal_f:.0f}")
-                        except ValueError:
-                            pass
-                    if rl.get("plan_type"):
-                        quota["plan"] = str(rl["plan_type"])
-                    quota["sub_label"] = " · ".join(parts) if parts else (quota["reset_label"] or quota["plan"])
+    # Extract latest rate_limits from newest rollout files as fallback if live API didn't populate
+    if quota["remaining_percent"] is None:
+        for fpath in reversed(files[-8:]):
+            try:
+                with open(fpath, "r", encoding="utf-8", errors="ignore") as f:
+                    lines = f.readlines()
+                for line in reversed(lines[-250:]):
+                    if "rate_limits" not in line:
+                        continue
+                    obj = json.loads(line)
+                    payload = obj.get("payload", obj)
+                    rl = payload.get("rate_limits") if isinstance(payload, dict) else None
+                    if not isinstance(rl, dict):
+                        continue
+                    primary = rl.get("primary") or {}
+                    secondary = rl.get("secondary") or {}
+                    used_pct = primary.get("used_percent")
+                    if used_pct is not None:
+                        rem = max(0.0, min(100.0, round(100.0 - float(used_pct), 1)))
+                        quota["remaining_percent"] = rem
+                        resets_at = primary.get("resets_at")
+                        if resets_at:
+                            quota["reset_label"] = format_duration_short(int(resets_at) - int(now))
+                        win_min = int(primary.get("window_minutes") or 0)
+                        if win_min >= 5000:
+                            quota["weekly_remaining_percent"] = rem
+                            quota["weekly_label"] = f"周 {round(rem)}%"
+                            quota["weekly_reset"] = quota["reset_label"]
+                        elif isinstance(secondary, dict) and secondary.get("used_percent") is not None:
+                            sec_rem = max(0.0, min(100.0, round(100.0 - float(secondary["used_percent"]), 1)))
+                            quota["weekly_remaining_percent"] = sec_rem
+                            quota["weekly_label"] = f"周 {round(sec_rem)}%"
+                        else:
+                            quota["weekly_remaining_percent"] = rem
+                            quota["weekly_label"] = f"周 {round(rem)}%"
+                        credits = rl.get("credits") or {}
+                        bal = credits.get("balance")
+                        if bal is not None:
+                            try:
+                                bal_f = float(bal)
+                                quota["credits_usd"] = round(bal_f, 2)
+                                quota["monthly_label"] = f"月 ${bal_f:.0f}"
+                            except ValueError:
+                                pass
+                        if rl.get("plan_type"):
+                            quota["plan"] = str(rl["plan_type"])
+                        parts = [p.replace(" ", "") for p in (quota["weekly_label"], quota["monthly_label"]) if p]
+                        quota["sub_label"] = " · ".join(parts) if parts else (quota["reset_label"] or quota["plan"])
+                        break
+                if quota["remaining_percent"] is not None:
                     break
-            if quota["remaining_percent"] is not None:
-                break
-        except Exception:
-            continue
+            except Exception:
+                continue
 
     # Collect recent/active Codex sessions
     for fpath in reversed(files[-3:]):
@@ -666,6 +1023,7 @@ class TelemetryCollector:
         self._snapshot: dict[str, Any] = {}
         self._tailscale_ip = detect_tailscale_ip()
         self._hostname = socket.gethostname().removesuffix(".local")
+        _LIVE_QUOTA_CACHE.start()
         self.refresh()
         threading.Thread(target=self._loop, daemon=True).start()
 
@@ -697,18 +1055,37 @@ class TelemetryCollector:
         def merge_quota(
             qid: str,
             name: str,
-            auto_rem: float | None,
-            auto_sub: str,
-            auto_reset: str,
+            auto_q: dict[str, Any],
             active_count: int,
             proc_info: dict[str, Any],
         ) -> dict[str, Any]:
             ov = quota_overrides.get(qid) if isinstance(quota_overrides.get(qid), dict) else {}
-            rem = ov.get("remaining_percent") if ov.get("remaining_percent") is not None else auto_rem
-            reset_label = str(ov.get("reset_label") or auto_reset or "")
-            sub = str(ov.get("sub_label") or auto_sub or "")
+            weekly_rem = ov.get("weekly_remaining_percent")
+            if weekly_rem is None:
+                weekly_rem = auto_q.get("weekly_remaining_percent")
+            monthly_rem = ov.get("monthly_remaining_percent")
+            if monthly_rem is None:
+                monthly_rem = auto_q.get("monthly_remaining_percent")
+            rem = ov.get("remaining_percent")
+            if rem is None:
+                rem = auto_q.get("remaining_percent")
+            if rem is None:
+                rem = weekly_rem if weekly_rem is not None else monthly_rem
+
+            weekly_label = str(ov.get("weekly_label") or auto_q.get("weekly_label") or "")
+            if not weekly_label and weekly_rem is not None:
+                weekly_label = f"周 {round(float(weekly_rem))}%"
+            monthly_label = str(ov.get("monthly_label") or auto_q.get("monthly_label") or "")
+            if not monthly_label and monthly_rem is not None:
+                monthly_label = f"月 {round(float(monthly_rem))}%"
+            weekly_reset = str(ov.get("weekly_reset") or auto_q.get("weekly_reset") or "")
+            reset_label = str(ov.get("reset_label") or auto_q.get("reset_label") or weekly_reset or "")
+            sub = str(ov.get("sub_label") or auto_q.get("sub_label") or "")
             if not sub:
-                if active_count > 0:
+                parts = [p.replace(" ", "") for p in (weekly_label, monthly_label) if p]
+                if parts:
+                    sub = " · ".join(parts)
+                elif active_count > 0:
                     sub = f"{active_count} active"
                 elif proc_info["count"] > 0:
                     sub = f"{round(proc_info['mem_mb'])}MB"
@@ -719,6 +1096,12 @@ class TelemetryCollector:
                 "id": qid,
                 "name": name,
                 "remaining_percent": rem,
+                "weekly_remaining_percent": weekly_rem,
+                "weekly_label": weekly_label,
+                "weekly_reset": weekly_reset,
+                "monthly_remaining_percent": monthly_rem,
+                "monthly_label": monthly_label,
+                "source": str(ov.get("source") or auto_q.get("source") or ""),
                 "status": status,
                 "sub_label": sub,
                 "reset_label": reset_label,
@@ -727,31 +1110,27 @@ class TelemetryCollector:
                 "mem_mb": round(proc_info["mem_mb"]),
             }
 
+        agy_q = _LIVE_QUOTA_CACHE.get("antigravity")
+        claude_q = _LIVE_QUOTA_CACHE.get("claude")
         ai_quotas = [
             merge_quota(
                 "antigravity",
                 "Antigravity",
-                None,
-                f"{agy_running} run" if agy_running > 0 else "",
-                "",
+                agy_q,
                 agy_running,
                 procs["antigravity"],
             ),
             merge_quota(
                 "codex",
                 "Codex",
-                codex_q["remaining_percent"],
-                codex_q["sub_label"],
-                codex_q["reset_label"],
+                codex_q,
                 sum(1 for s in codex_sessions if s["status"] == "running"),
                 procs["codex"],
             ),
             merge_quota(
                 "claude",
                 "Claude",
-                None,
-                f"{claude_running} run" if claude_running > 0 else "",
-                "",
+                claude_q,
                 claude_running,
                 procs["claude"],
             ),
@@ -937,12 +1316,23 @@ def make_handler(collector: TelemetryCollector, task_store: JsonStore, quota_sto
                 rem = data.get("remaining_percent")
                 if rem is not None:
                     rem = max(0.0, min(100.0, round(float(rem), 1)))
+                w_rem = data.get("weekly_remaining_percent")
+                if w_rem is not None:
+                    w_rem = max(0.0, min(100.0, round(float(w_rem), 1)))
+                m_rem = data.get("monthly_remaining_percent")
+                if m_rem is not None:
+                    m_rem = max(0.0, min(100.0, round(float(m_rem), 1)))
                 entry = quota_store.upsert(
                     qid,
                     {
                         "remaining_percent": rem,
-                        "sub_label": str(data.get("sub_label") or "")[:24],
+                        "weekly_remaining_percent": w_rem,
+                        "weekly_label": str(data.get("weekly_label") or "")[:20],
+                        "monthly_remaining_percent": m_rem,
+                        "monthly_label": str(data.get("monthly_label") or "")[:20],
+                        "sub_label": str(data.get("sub_label") or "")[:28],
                         "reset_label": str(data.get("reset_label") or "")[:16],
+                        "source": "push",
                         "updated_at": int(time.time()),
                     },
                 )

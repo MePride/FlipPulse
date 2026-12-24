@@ -577,29 +577,38 @@ object CoverCanvasRenderer {
                 }
 
                 if (remPct != null) {
-                    val pctText = "${remPct.roundToInt()}%"
-                    val barBaseline = top + (if (multi) 104f else 136f)
-                    drawEllipsized(canvas, text, pctText, x + 18f, barBaseline, 70f, if (multi) 19f else 22f, INK, semibold)
+                    val primaryText = q?.primaryQuotaText(if (id == "codex") remPct else null).orEmpty()
+                        .ifBlank { "周 ${remPct.roundToInt()}%" }
+                    val barBaseline = top + (if (multi) 102f else 132f)
+                    drawEllipsized(canvas, text, primaryText, x + 14f, barBaseline, 86f, if (multi) 17.5f else 20f, INK, semibold)
 
-                    val barL = x + 80f
-                    val barR = right - 18f
-                    val barT = barBaseline - 13f
+                    val barL = x + 98f
+                    val barR = right - 14f
+                    val barT = barBaseline - 12f
                     val barB = barBaseline - 2f
                     paint.style = Paint.Style.FILL
                     paint.color = 0xFF232C3C.toInt()
-                    canvas.drawRoundRect(barL, barT, barR, barB, 5.5f, 5.5f, paint)
+                    canvas.drawRoundRect(barL, barT, barR, barB, 5f, 5f, paint)
                     val fillW = (barR - barL) * (remPct.toFloat().coerceIn(0f, 100f) / 100f)
                     if (fillW > 2f) {
-                        paint.color = CYAN
-                        canvas.drawRoundRect(barL, barT, barL + fillW, barB, 5.5f, 5.5f, paint)
+                        paint.color = when {
+                            remPct <= 20.0 -> RED
+                            remPct <= 40.0 -> AMBER
+                            else -> CYAN
+                        }
+                        canvas.drawRoundRect(barL, barT, barL + fillW, barB, 5f, 5f, paint)
                     }
 
-                    val sub = q?.subLabel.orEmpty().ifBlank { "left" }
+                    val secondary = q?.secondaryQuotaText().orEmpty()
+                    val rst = q?.weeklyReset?.ifBlank { q.resetLabel }.orEmpty()
+                    val bottomLine = listOf(secondary, rst).filter { it.isNotBlank() }.distinct().joinToString(" · ")
+                        .ifBlank { q?.subLabel.orEmpty().ifBlank { "left" } }
                     text.typeface = medium
-                    text.textSize = if (multi) 16.5f else 19f
+                    text.textSize = if (multi) 15.5f else 17.5f
                     text.color = SUB
                     text.textAlign = Paint.Align.CENTER
-                    canvas.drawText(sub, cx, top + (if (multi) 126f else 158f), text)
+                    val clipped = TextUtils.ellipsize(bottomLine, text, cardW - 22f, TextUtils.TruncateAt.END).toString()
+                    canvas.drawText(clipped, cx, top + (if (multi) 124f else 156f), text)
                 } else {
                     val isActive = q?.status == "active" || (q?.activeCount ?: 0) > 0
                     val statusText = when {
@@ -889,29 +898,36 @@ object CoverCanvasRenderer {
                     q?.remainingPercent
                 }
 
-                drawBrandIcon(canvas, brand, x + 16f, top + (if (multi) 22f else 28f), 42f, CHALK, paint, path, monochromeStyle = true)
-                drawEllipsized(canvas, text, label, x + 70f, top + (if (multi) 46f else 52f), colW - 80f, 22f, CHALK, bold)
+                drawBrandIcon(canvas, brand, x + 14f, top + (if (multi) 20f else 24f), 38f, CHALK, paint, path, monochromeStyle = true)
+                drawEllipsized(canvas, text, label, x + 60f, top + (if (multi) 44f else 48f), colW - 70f, 21f, CHALK, bold)
 
                 if (remPct != null) {
-                    drawEllipsized(canvas, text, "${remPct.roundToInt()}%", x + 70f, top + (if (multi) 74f else 82f), 80f, 21f, MUTED, medium)
+                    val primaryText = q?.primaryQuotaText(if (id == "codex") remPct else null).orEmpty()
+                        .ifBlank { "周 ${remPct.roundToInt()}%" }
+                    val secondaryText = q?.secondaryQuotaText().orEmpty()
+                    val row2Y = top + (if (multi) 73f else 80f)
+                    drawEllipsized(canvas, text, primaryText, x + 60f, row2Y, 84f, 18.5f, CHALK, semibold)
+                    if (secondaryText.isNotBlank()) {
+                        drawEllipsized(canvas, text, secondaryText, x + colW - 10f, row2Y, 92f, 16.5f, MUTED, medium, right = true)
+                    }
 
-                    // Signature red dot-matrix progress bar + balance
+                    // Signature red dot-matrix progress bar (Weekly %) + reset countdown
                     val dotTotal = 12
                     val lit = ((remPct / 100.0) * dotTotal).roundToInt().coerceIn(0, dotTotal)
-                    val dotY = top + (if (multi) 98f else 109f)
+                    val dotY = top + (if (multi) 98f else 108f)
                     paint.style = Paint.Style.FILL
                     for (d in 0 until dotTotal) {
                         paint.color = if (d < lit) RED else 0xFF3A3F4B.toInt()
-                        canvas.drawCircle(x + 22f + d * 12.0f, dotY, 3.8f, paint)
+                        canvas.drawCircle(x + 20f + d * 11.8f, dotY, 3.6f, paint)
                     }
-                    val sub = q?.subLabel.orEmpty().substringAfter("·").trim().ifBlank { q?.subLabel.orEmpty() }
-                    if (sub.isNotBlank()) {
-                        drawEllipsized(canvas, text, sub, x + colW - 12f, dotY + 6f, 66f, 18f, CHALK, medium, right = true)
+                    val rst = q?.weeklyReset?.ifBlank { q.resetLabel }.orEmpty()
+                    if (rst.isNotBlank()) {
+                        drawEllipsized(canvas, text, rst, x + colW - 10f, dotY + 5.5f, 64f, 15.5f, MUTED, medium, right = true)
                     }
                 } else {
                     val isActive = q?.status == "active" || (q?.activeCount ?: 0) > 0
                     val tag = if (isActive) "RUN" else "IDLE"
-                    drawEllipsized(canvas, text, tag, x + 70f, top + (if (multi) 74f else 82f), 90f, 20f, if (isActive) CHALK else MUTED, medium, tracking = 0.08f)
+                    drawEllipsized(canvas, text, tag, x + 60f, top + (if (multi) 73f else 80f), 90f, 19f, if (isActive) CHALK else MUTED, medium, tracking = 0.08f)
                 }
             }
         }

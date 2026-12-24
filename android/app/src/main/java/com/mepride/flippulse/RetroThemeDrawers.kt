@@ -316,11 +316,12 @@ internal object RetroThemeDrawers {
             canvas.drawText(label, cx, midTop + (if (multi) 82f else 102f), text)
 
             if (remPct != null) {
-                val pctStr = "${remPct.roundToInt()}%"
-                val sub = q?.subLabel.orEmpty().substringAfter("·").trim().ifBlank { "" }
-                text.textSize = if (multi) 17f else 19f
+                val dualStr = q?.compactDualText(if (id == "codex") remPct else null).orEmpty()
+                    .ifBlank { "周${remPct.roundToInt()}%" }
+                text.textSize = if (multi) 15.5f else 17.5f
                 text.color = PHOSPHOR
-                canvas.drawText(if (sub.isNotBlank()) "$pctStr  $sub" else pctStr, cx, midTop + (if (multi) 104f else 128f), text)
+                text.textAlign = Paint.Align.CENTER
+                canvas.drawText(dualStr, cx, midTop + (if (multi) 104f else 128f), text)
 
                 // ASCII-style bracketed segmented block meter [██████░░░░]
                 val segs = 10
@@ -655,11 +656,12 @@ internal object RetroThemeDrawers {
             canvas.drawText(label, cx, midTop + (if (multi) 92f else 112f), text)
 
             if (remPct != null) {
-                val pctStr = "${remPct.roundToInt()}%"
-                val sub = q?.subLabel.orEmpty().substringAfter("·").trim().ifBlank { "" }
-                text.textSize = if (multi) 23f else 28f
+                val dualStr = q?.compactDualText(if (id == "codex") remPct else null).orEmpty()
+                    .ifBlank { "周${remPct.roundToInt()}%" }
+                text.textSize = if (multi) 18f else 21f
                 text.color = INK
-                canvas.drawText(if (sub.isNotBlank()) "$pctStr $sub" else pctStr, cx, midTop + (if (multi) 120f else 144f), text)
+                text.textAlign = Paint.Align.CENTER
+                canvas.drawText(dualStr, cx, midTop + (if (multi) 120f else 144f), text)
 
                 // Chunky 1-bit segmented black + dithered pixel progress bar
                 val bx = l + 18f

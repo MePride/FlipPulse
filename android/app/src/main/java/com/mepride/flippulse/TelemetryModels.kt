@@ -90,11 +90,18 @@ data class TelemetrySnapshot(
                     for (i in 0 until arr.length()) {
                         val o = arr.optJSONObject(i) ?: continue
                         val rem = if (o.isNull("remaining_percent")) null else o.optDouble("remaining_percent")
+                        val wRem = if (o.isNull("weekly_remaining_percent")) null else o.optDouble("weekly_remaining_percent")
+                        val mRem = if (o.isNull("monthly_remaining_percent")) null else o.optDouble("monthly_remaining_percent")
                         add(
                             AiQuotaInfo(
                                 id = o.optString("id", ""),
                                 name = o.optString("name", "AI"),
-                                remainingPercent = rem,
+                                remainingPercent = rem ?: wRem ?: mRem,
+                                weeklyRemainingPercent = wRem,
+                                weeklyLabel = o.optString("weekly_label", ""),
+                                weeklyReset = o.optString("weekly_reset", ""),
+                                monthlyRemainingPercent = mRem,
+                                monthlyLabel = o.optString("monthly_label", ""),
                                 status = o.optString("status", "idle"),
                                 subLabel = o.optString("sub_label", ""),
                                 resetLabel = o.optString("reset_label", ""),
@@ -207,13 +214,46 @@ data class AiQuotaInfo(
     val id: String,
     val name: String,
     val remainingPercent: Double?,
+    val weeklyRemainingPercent: Double? = null,
+    val weeklyLabel: String = "",
+    val weeklyReset: String = "",
+    val monthlyRemainingPercent: Double? = null,
+    val monthlyLabel: String = "",
     val status: String,
     val subLabel: String,
     val resetLabel: String,
     val activeCount: Int,
     val cpuPct: Double,
     val memMb: Int,
-)
+) {
+    fun primaryQuotaText(overridePct: Double? = null): String {
+        val pct = overridePct ?: weeklyRemainingPercent ?: remainingPercent
+        return when {
+            weeklyLabel.isNotBlank() && overridePct == null -> weeklyLabel
+            pct != null -> "周 ${pct.roundToInt()}%"
+            else -> ""
+        }
+    }
+
+    fun secondaryQuotaText(): String {
+        if (monthlyLabel.isNotBlank()) return monthlyLabel
+        if (monthlyRemainingPercent != null) return "月 ${monthlyRemainingPercent.roundToInt()}%"
+        val tail = subLabel.substringAfter("·", "").trim()
+        if (tail.isNotBlank()) return tail
+        return resetLabel
+    }
+
+    fun compactDualText(overridePct: Double? = null): String {
+        val w = primaryQuotaText(overridePct).replace(" ", "")
+        val m = secondaryQuotaText().replace(" ", "")
+        return when {
+            w.isNotBlank() && m.isNotBlank() -> "$w · $m"
+            w.isNotBlank() -> w
+            m.isNotBlank() -> m
+            else -> ""
+        }
+    }
+}
 
 data class SessionInfo(
     val id: String,

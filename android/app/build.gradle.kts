@@ -11,8 +11,8 @@ android {
         applicationId = "com.mepride.flippulse"
         minSdk = 31
         targetSdk = 36
-        versionCode = 11
-        versionName = "0.6.0"
+        versionCode = 12
+        versionName = "0.6.1"
 
         ndk {
             abiFilters += listOf("arm64-v8a")

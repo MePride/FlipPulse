@@ -46,7 +46,11 @@ def main() -> None:
 
     p_quota = sub.add_parser("quota")
     p_quota.add_argument("--id", choices=["antigravity", "codex", "claude"], required=True)
-    p_quota.add_argument("--remaining", type=float, required=True)
+    p_quota.add_argument("--remaining", type=float, default=None)
+    p_quota.add_argument("--weekly", type=float, default=None, help="Weekly remaining percent (0-100)")
+    p_quota.add_argument("--monthly", type=float, default=None, help="Monthly remaining percent (0-100)")
+    p_quota.add_argument("--weekly-label", default="")
+    p_quota.add_argument("--monthly-label", default="")
     p_quota.add_argument("--sub", default="")
     p_quota.add_argument("--reset", default="")
 
@@ -72,7 +76,11 @@ def main() -> None:
             args.token,
             {
                 "id": args.id,
-                "remaining_percent": args.remaining,
+                "remaining_percent": args.remaining if args.remaining is not None else args.weekly,
+                "weekly_remaining_percent": args.weekly,
+                "weekly_label": args.weekly_label,
+                "monthly_remaining_percent": args.monthly,
+                "monthly_label": args.monthly_label,
                 "sub_label": args.sub,
                 "reset_label": args.reset,
             },
