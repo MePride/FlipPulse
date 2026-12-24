@@ -9,6 +9,7 @@ object PulsePrefs {
     private const val KEY_LIVE_MONITOR = "live_monitor"
     private const val KEY_KEEP_AWAKE = "keep_awake"
     private const val KEY_COVER_AUTO_SHOW = "cover_auto_show"
+    private const val KEY_BURN_IN_GUARD = "burn_in_guard"
     private const val KEY_ROTATION_DEG = "rotation_deg"
     private const val KEY_THEME = "cover_theme"
     private const val KEY_LAST_JSON = "last_json"
@@ -51,6 +52,13 @@ object PulsePrefs {
 
     fun setCoverAutoShowEnabled(context: Context, enabled: Boolean) {
         prefs(context).edit().putBoolean(KEY_COVER_AUTO_SHOW, enabled).apply()
+    }
+
+    fun isBurnInGuardEnabled(context: Context): Boolean =
+        prefs(context).getBoolean(KEY_BURN_IN_GUARD, true)
+
+    fun setBurnInGuardEnabled(context: Context, enabled: Boolean) {
+        prefs(context).edit().putBoolean(KEY_BURN_IN_GUARD, enabled).apply()
     }
 
     fun getRotationDegrees(context: Context): Int =

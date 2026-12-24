@@ -38,6 +38,7 @@ class MainActivity : AppCompatActivity() {
     private lateinit var etServerUrl: EditText
     private lateinit var etToken: EditText
     private lateinit var swKeepAwake: MaterialSwitch
+    private lateinit var swBurnInGuard: MaterialSwitch
     private lateinit var swCoverAutoShow: MaterialSwitch
     private lateinit var swLiveMonitor: MaterialSwitch
     private lateinit var btnRotate: Button
@@ -75,6 +76,7 @@ class MainActivity : AppCompatActivity() {
         etServerUrl = findViewById(R.id.et_server_url)
         etToken = findViewById(R.id.et_token)
         swKeepAwake = findViewById(R.id.sw_keep_awake)
+        swBurnInGuard = findViewById(R.id.sw_burn_in_guard)
         swCoverAutoShow = findViewById(R.id.sw_cover_auto_show)
         swLiveMonitor = findViewById(R.id.sw_live_monitor)
         btnRotate = findViewById(R.id.btn_rotate)
@@ -96,6 +98,7 @@ class MainActivity : AppCompatActivity() {
         etServerUrl.setText(PulsePrefs.getServerUrl(this))
         etToken.setText(PulsePrefs.getToken(this))
         swKeepAwake.isChecked = PulsePrefs.isKeepAwakeEnabled(this)
+        swBurnInGuard.isChecked = PulsePrefs.isBurnInGuardEnabled(this)
         swCoverAutoShow.isChecked = PulsePrefs.isCoverAutoShowEnabled(this)
         swLiveMonitor.isChecked = PulsePrefs.isLiveMonitorEnabled(this)
         updateRotateButtonLabel()
@@ -130,6 +133,11 @@ class MainActivity : AppCompatActivity() {
         swKeepAwake.setOnCheckedChangeListener { _, checked ->
             PulsePrefs.setKeepAwakeEnabled(this, checked)
             applyKeepScreenOn()
+        }
+
+        swBurnInGuard.setOnCheckedChangeListener { _, checked ->
+            PulsePrefs.setBurnInGuardEnabled(this, checked)
+            deskFaceView.setBurnInGuardEnabled(checked)
         }
 
         swCoverAutoShow.setOnCheckedChangeListener { _, checked ->
@@ -234,6 +242,8 @@ class MainActivity : AppCompatActivity() {
         if (isCoverDeskMode) {
             deskFaceView.visibility = View.VISIBLE
             mainScroll.visibility = View.GONE
+            deskFaceView.setBurnInGuardEnabled(PulsePrefs.isBurnInGuardEnabled(this))
+            deskFaceView.markUserInteraction()
             deskFaceView.setRotationDegrees(PulsePrefs.getRotationDegrees(this))
             controller.systemBarsBehavior =
                 WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
@@ -241,6 +251,7 @@ class MainActivity : AppCompatActivity() {
         } else {
             deskFaceView.visibility = View.GONE
             mainScroll.visibility = View.VISIBLE
+            liveFaceView.setBurnInGuardEnabled(false)
             liveFaceView.setRotationDegrees(0)
             controller.show(WindowInsetsCompat.Type.systemBars())
         }
