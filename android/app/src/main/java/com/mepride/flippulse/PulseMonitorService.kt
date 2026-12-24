@@ -20,6 +20,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import java.util.Locale
+import kotlin.math.roundToInt
 
 class PulseMonitorService : Service() {
 
@@ -74,7 +75,7 @@ class PulseMonitorService : Service() {
             "FlipPulse Live Status",
             NotificationManager.IMPORTANCE_LOW
         ).apply {
-            description = "Live Mac memory & AI status for Cover Screen Now Bar"
+            description = "Live Mac memory & AI quota status for Cover Screen Now Bar"
             setShowBadge(false)
             lockscreenVisibility = Notification.VISIBILITY_PUBLIC
         }
@@ -101,26 +102,32 @@ class PulseMonitorService : Service() {
             shortChip = "OFFLINE"
             progress = 0
         } else {
-            val ramPct = snap.memUsedPercent.toInt().coerceIn(0, 100)
-            val topTask = snap.tasks.firstOrNull()
-            title = String.format(
-                Locale.US,
-                "%s · RAM %d%% · %d AI",
-                snap.hostName,
-                ramPct,
-                snap.agents.size
-            )
-            text = if (topTask != null) {
-                "[${topTask.agent}] ${topTask.title}" + (topTask.progress?.let { " ($it%)" }.orEmpty())
+            val ramPct = snap.memUsedPercent.roundToInt().coerceIn(0, 100)
+            val codexRem = snap.quotaById("codex")?.remainingPercent?.roundToInt()
+            val topSession = snap.sessions.firstOrNull()
+            title = buildString {
+                append(snap.hostName)
+                append(" · RAM ")
+                append(ramPct)
+                append("%")
+                if (codexRem != null) {
+                    append(" · Codex ")
+                    append(codexRem)
+                    append("%")
+                }
+            }
+            text = if (topSession != null) {
+                "[${topSession.agent}] ${topSession.title}" +
+                    (if (topSession.metric.isNotBlank()) " · ${topSession.metric}" else "")
             } else {
                 String.format(Locale.US, "%.1f/%.0fGB · CPU %.0f%%", snap.memUsedGb, snap.memTotalGb, snap.cpuUsagePercent)
             }
-            shortChip = if (snap.tasksWaiting > 0) {
-                "WAIT ${snap.tasksWaiting}"
-            } else {
-                "RAM $ramPct%"
+            shortChip = when {
+                snap.tasksWaiting > 0 -> "WAIT ${snap.tasksWaiting}"
+                codexRem != null -> "RAM $ramPct% · C$codexRem%"
+                else -> "RAM $ramPct%"
             }
-            progress = topTask?.progress ?: ramPct
+            progress = topSession?.progress ?: ramPct
         }
 
         val builder = Notification.Builder(this, CHANNEL_ID)
@@ -133,7 +140,6 @@ class PulseMonitorService : Service() {
             .setContentIntent(openPending)
             .setColor(Color.parseColor("#38BDF8"))
 
-        // Android 16 (API 36) Live Updates API -> hooks into Samsung One UI 8.5 Now Bar
         if (Build.VERSION.SDK_INT >= 36) {
             builder.setShortCriticalText(shortChip)
             builder.extras.putBoolean("android.requestPromotedOngoing", true)

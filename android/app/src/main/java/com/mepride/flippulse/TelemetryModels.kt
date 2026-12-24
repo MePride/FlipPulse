@@ -3,6 +3,7 @@ package com.mepride.flippulse
 import org.json.JSONObject
 
 data class TelemetrySnapshot(
+    val version: Int,
     val timestamp: Long,
     val hostName: String,
     val tailscaleIp: String,
@@ -18,8 +19,13 @@ data class TelemetrySnapshot(
     val cpuCores: Int,
     val cpuUsagePercent: Double,
     val load1m: Double,
+    val diskTotalGb: Double,
+    val diskUsedGb: Double,
+    val diskUsedPercent: Double?,
     val rexSessionCount: Int,
     val rexBlockCount: Int,
+    val quotas: List<AiQuotaInfo>,
+    val sessions: List<SessionInfo>,
     val agents: List<AgentInfo>,
     val tasks: List<TaskInfo>,
     val agentsActive: Int,
@@ -27,14 +33,60 @@ data class TelemetrySnapshot(
     val tasksWaiting: Int,
     val tasksError: Int,
 ) {
+    fun quotaById(id: String): AiQuotaInfo? = quotas.firstOrNull { it.id.equals(id, ignoreCase = true) }
+
     companion object {
         fun fromJson(raw: String): TelemetrySnapshot {
             val root = JSONObject(raw)
             val host = root.optJSONObject("host") ?: JSONObject()
             val mem = root.optJSONObject("memory") ?: JSONObject()
             val cpu = root.optJSONObject("cpu") ?: JSONObject()
+            val disk = root.optJSONObject("disk")
             val rex = root.optJSONObject("rex") ?: JSONObject()
             val summary = root.optJSONObject("summary") ?: JSONObject()
+
+            val quotas = buildList {
+                val arr = root.optJSONArray("ai_quotas")
+                if (arr != null) {
+                    for (i in 0 until arr.length()) {
+                        val o = arr.optJSONObject(i) ?: continue
+                        val rem = if (o.isNull("remaining_percent")) null else o.optDouble("remaining_percent")
+                        add(
+                            AiQuotaInfo(
+                                id = o.optString("id", ""),
+                                name = o.optString("name", "AI"),
+                                remainingPercent = rem,
+                                status = o.optString("status", "idle"),
+                                subLabel = o.optString("sub_label", ""),
+                                resetLabel = o.optString("reset_label", ""),
+                                activeCount = o.optInt("active_count", 0),
+                                cpuPct = o.optDouble("cpu_pct", 0.0),
+                                memMb = o.optInt("mem_mb", 0),
+                            )
+                        )
+                    }
+                }
+            }
+
+            val sessions = buildList {
+                val arr = root.optJSONArray("sessions")
+                if (arr != null) {
+                    for (i in 0 until arr.length()) {
+                        val o = arr.optJSONObject(i) ?: continue
+                        add(
+                            SessionInfo(
+                                id = o.optString("id", ""),
+                                icon = o.optString("icon", "terminal"),
+                                agent = o.optString("agent", "AI"),
+                                title = o.optString("title", "Session"),
+                                status = o.optString("status", "idle"),
+                                metric = o.optString("metric", ""),
+                                progress = if (o.isNull("progress")) null else o.optInt("progress"),
+                            )
+                        )
+                    }
+                }
+            }
 
             val agents = buildList {
                 val arr = root.optJSONArray("ai_agents")
@@ -74,7 +126,10 @@ data class TelemetrySnapshot(
                 }
             }
 
+            val diskPct = if (disk != null && !disk.isNull("used_percent")) disk.optDouble("used_percent") else null
+
             return TelemetrySnapshot(
+                version = root.optInt("version", 1),
                 timestamp = root.optLong("timestamp", System.currentTimeMillis() / 1000L),
                 hostName = host.optString("name", "Mac"),
                 tailscaleIp = host.optString("tailscale_ip", ""),
@@ -90,18 +145,45 @@ data class TelemetrySnapshot(
                 cpuCores = cpu.optInt("cores", 0),
                 cpuUsagePercent = cpu.optDouble("usage_percent", 0.0),
                 load1m = cpu.optDouble("load_1m", 0.0),
+                diskTotalGb = disk?.optDouble("total_gb", 0.0) ?: 0.0,
+                diskUsedGb = disk?.optDouble("used_gb", 0.0) ?: 0.0,
+                diskUsedPercent = diskPct,
                 rexSessionCount = rex.optInt("session_count", 0),
                 rexBlockCount = rex.optInt("block_count", 0),
+                quotas = quotas,
+                sessions = sessions,
                 agents = agents,
                 tasks = tasks,
-                agentsActive = summary.optInt("agents_active", agents.count { it.status == "active" }),
-                tasksRunning = summary.optInt("tasks_running", tasks.count { it.status == "running" }),
-                tasksWaiting = summary.optInt("tasks_waiting", tasks.count { it.status == "waiting" }),
-                tasksError = summary.optInt("tasks_error", tasks.count { it.status == "error" }),
+                agentsActive = summary.optInt("agents_active", quotas.count { it.status == "active" }),
+                tasksRunning = summary.optInt("sessions_running", summary.optInt("tasks_running", sessions.count { it.status == "running" })),
+                tasksWaiting = summary.optInt("sessions_waiting", summary.optInt("tasks_waiting", sessions.count { it.status == "waiting" })),
+                tasksError = summary.optInt("sessions_error", summary.optInt("tasks_error", sessions.count { it.status == "error" })),
             )
         }
     }
 }
+
+data class AiQuotaInfo(
+    val id: String,
+    val name: String,
+    val remainingPercent: Double?,
+    val status: String,
+    val subLabel: String,
+    val resetLabel: String,
+    val activeCount: Int,
+    val cpuPct: Double,
+    val memMb: Int,
+)
+
+data class SessionInfo(
+    val id: String,
+    val icon: String,
+    val agent: String,
+    val title: String,
+    val status: String,
+    val metric: String,
+    val progress: Int?,
+)
 
 data class AgentInfo(
     val name: String,
