@@ -1,0 +1,494 @@
+// !$*UTF8*$!
+{
+	archiveVersion = 1;
+	classes = {
+	};
+	objectVersion = 77;
+	objects = {
+
+/* Begin PBXBuildFile section */
+		0BA9E6E1B7FF5452B01FCF89 /* DotMatrixCanvas.swift in Sources */ = {isa = PBXBuildFile; fileRef = CEE79264BDAEBAC50D7B664A /* DotMatrixCanvas.swift */; };
+		2D16BF04B913B0C067CC6DFE /* SettingsSheetView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4678BF2CD03FE885E296C834 /* SettingsSheetView.swift */; };
+		35737D487048EFE271EB6574 /* DotMatrixCanvas.swift in Sources */ = {isa = PBXBuildFile; fileRef = CEE79264BDAEBAC50D7B664A /* DotMatrixCanvas.swift */; };
+		47A7B2EBC97454E079FC3D97 /* DuoTentDashboardView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8697D8737957CBCAC153E865 /* DuoTentDashboardView.swift */; };
+		5A14A1F1D52FCC4EDAC860ED /* FlipPulseWidgetsBundle.swift in Sources */ = {isa = PBXBuildFile; fileRef = 645F6910BD6C90C8F95E43CD /* FlipPulseWidgetsBundle.swift */; };
+		776F79D2373FA46133E2ACDE /* CoverTheme.swift in Sources */ = {isa = PBXBuildFile; fileRef = BA49890C55CB018F3C6A2457 /* CoverTheme.swift */; };
+		7EDBE5C2E7934037F5936D89 /* SwiftUI.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = AF92C31E245646041FC7FB0D /* SwiftUI.framework */; };
+		82FA88DCCD4E716695209740 /* PulseStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = 84F8F0AD1DAF41C956B339D6 /* PulseStore.swift */; };
+		83C8D461CD9140DA62281038 /* TelemetryModels.swift in Sources */ = {isa = PBXBuildFile; fileRef = BBDC80024DA40C20B5A7104E /* TelemetryModels.swift */; };
+		8C2AFAE0E0A8A9EC557F5C86 /* StandByWidgets.swift in Sources */ = {isa = PBXBuildFile; fileRef = 361CE888E3BA798B39FC41BF /* StandByWidgets.swift */; };
+		9D983BCDCE26447E4177512F /* TelemetryModels.swift in Sources */ = {isa = PBXBuildFile; fileRef = BBDC80024DA40C20B5A7104E /* TelemetryModels.swift */; };
+		A7838229F2E0F07652A6BCB3 /* WidgetKit.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = C38092F4573A6056CE54E753 /* WidgetKit.framework */; };
+		A92BF5B834F8E33DA2EF41AB /* FlipPulseApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4D2FF261E71972936825B947 /* FlipPulseApp.swift */; };
+		B43E7CEC0C0C0A2E5487E722 /* CoverTheme.swift in Sources */ = {isa = PBXBuildFile; fileRef = BA49890C55CB018F3C6A2457 /* CoverTheme.swift */; };
+		C7E6AC445A16942A69E9DF2F /* FlipPulseWidgets.appex in Embed Foundation Extensions */ = {isa = PBXBuildFile; fileRef = 4A39038409ABABD05F2F9A2C /* FlipPulseWidgets.appex */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
+		EB602A90E43A7D43FDC99C5B /* PulseStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = 84F8F0AD1DAF41C956B339D6 /* PulseStore.swift */; };
+/* End PBXBuildFile section */
+
+/* Begin PBXContainerItemProxy section */
+		E174E6F9980BD590B4A333FB /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = F09853AF929A627DCE4AF34B /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = 8C338EA13AA187BA4355320B;
+			remoteInfo = FlipPulseWidgets;
+		};
+/* End PBXContainerItemProxy section */
+
+/* Begin PBXCopyFilesBuildPhase section */
+		589FF8102D407487D562D394 /* Embed Foundation Extensions */ = {
+			isa = PBXCopyFilesBuildPhase;
+			buildActionMask = 2147483647;
+			dstPath = "";
+			dstSubfolderSpec = 13;
+			files = (
+				C7E6AC445A16942A69E9DF2F /* FlipPulseWidgets.appex in Embed Foundation Extensions */,
+			);
+			name = "Embed Foundation Extensions";
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXCopyFilesBuildPhase section */
+
+/* Begin PBXFileReference section */
+		235997CF453699189FE7740F /* FlipPulse.app */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.application; path = FlipPulse.app; sourceTree = BUILT_PRODUCTS_DIR; };
+		361CE888E3BA798B39FC41BF /* StandByWidgets.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = StandByWidgets.swift; sourceTree = "<group>"; };
+		4678BF2CD03FE885E296C834 /* SettingsSheetView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SettingsSheetView.swift; sourceTree = "<group>"; };
+		49503676EBF6B5062F14ED4E /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist; path = Info.plist; sourceTree = "<group>"; };
+		4A39038409ABABD05F2F9A2C /* FlipPulseWidgets.appex */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = "wrapper.app-extension"; path = FlipPulseWidgets.appex; sourceTree = BUILT_PRODUCTS_DIR; };
+		4D2FF261E71972936825B947 /* FlipPulseApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FlipPulseApp.swift; sourceTree = "<group>"; };
+		4D6E9A9C001C4D049CADB0BB /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist; path = Info.plist; sourceTree = "<group>"; };
+		645F6910BD6C90C8F95E43CD /* FlipPulseWidgetsBundle.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FlipPulseWidgetsBundle.swift; sourceTree = "<group>"; };
+		84F8F0AD1DAF41C956B339D6 /* PulseStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PulseStore.swift; sourceTree = "<group>"; };
+		8697D8737957CBCAC153E865 /* DuoTentDashboardView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DuoTentDashboardView.swift; sourceTree = "<group>"; };
+		AF92C31E245646041FC7FB0D /* SwiftUI.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = SwiftUI.framework; path = System/Library/Frameworks/SwiftUI.framework; sourceTree = SDKROOT; };
+		BA49890C55CB018F3C6A2457 /* CoverTheme.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CoverTheme.swift; sourceTree = "<group>"; };
+		BBDC80024DA40C20B5A7104E /* TelemetryModels.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TelemetryModels.swift; sourceTree = "<group>"; };
+		C38092F4573A6056CE54E753 /* WidgetKit.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = WidgetKit.framework; path = System/Library/Frameworks/WidgetKit.framework; sourceTree = SDKROOT; };
+		CEE79264BDAEBAC50D7B664A /* DotMatrixCanvas.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DotMatrixCanvas.swift; sourceTree = "<group>"; };
+/* End PBXFileReference section */
+
+/* Begin PBXFrameworksBuildPhase section */
+		D8CE95BC4EAEE5D6F817EB20 /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				A7838229F2E0F07652A6BCB3 /* WidgetKit.framework in Frameworks */,
+				7EDBE5C2E7934037F5936D89 /* SwiftUI.framework in Frameworks */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXFrameworksBuildPhase section */
+
+/* Begin PBXGroup section */
+		11559CBE6F4BDCE6643F723C /* FlipPulseWidgets */ = {
+			isa = PBXGroup;
+			children = (
+				645F6910BD6C90C8F95E43CD /* FlipPulseWidgetsBundle.swift */,
+				49503676EBF6B5062F14ED4E /* Info.plist */,
+				361CE888E3BA798B39FC41BF /* StandByWidgets.swift */,
+			);
+			path = FlipPulseWidgets;
+			sourceTree = "<group>";
+		};
+		311CAAAB39B5D403362E060F /* Products */ = {
+			isa = PBXGroup;
+			children = (
+				235997CF453699189FE7740F /* FlipPulse.app */,
+				4A39038409ABABD05F2F9A2C /* FlipPulseWidgets.appex */,
+			);
+			name = Products;
+			sourceTree = "<group>";
+		};
+		40A9E9039EE4E97F78644363 /* Frameworks */ = {
+			isa = PBXGroup;
+			children = (
+				AF92C31E245646041FC7FB0D /* SwiftUI.framework */,
+				C38092F4573A6056CE54E753 /* WidgetKit.framework */,
+			);
+			name = Frameworks;
+			sourceTree = "<group>";
+		};
+		6A2D67FA92B93834F4EB784D /* Shared */ = {
+			isa = PBXGroup;
+			children = (
+				BA49890C55CB018F3C6A2457 /* CoverTheme.swift */,
+				CEE79264BDAEBAC50D7B664A /* DotMatrixCanvas.swift */,
+				84F8F0AD1DAF41C956B339D6 /* PulseStore.swift */,
+				BBDC80024DA40C20B5A7104E /* TelemetryModels.swift */,
+			);
+			path = Shared;
+			sourceTree = "<group>";
+		};
+		A8F84E87BAF7A42B99AE39DF = {
+			isa = PBXGroup;
+			children = (
+				CC419F8133940249656AE9EC /* FlipPulse */,
+				11559CBE6F4BDCE6643F723C /* FlipPulseWidgets */,
+				6A2D67FA92B93834F4EB784D /* Shared */,
+				40A9E9039EE4E97F78644363 /* Frameworks */,
+				311CAAAB39B5D403362E060F /* Products */,
+			);
+			sourceTree = "<group>";
+		};
+		CC419F8133940249656AE9EC /* FlipPulse */ = {
+			isa = PBXGroup;
+			children = (
+				8697D8737957CBCAC153E865 /* DuoTentDashboardView.swift */,
+				4D2FF261E71972936825B947 /* FlipPulseApp.swift */,
+				4D6E9A9C001C4D049CADB0BB /* Info.plist */,
+				4678BF2CD03FE885E296C834 /* SettingsSheetView.swift */,
+			);
+			path = FlipPulse;
+			sourceTree = "<group>";
+		};
+/* End PBXGroup section */
+
+/* Begin PBXNativeTarget section */
+		11B822B0C0F0450D6B8EE9A1 /* FlipPulse */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = 18DEB2B87FAEAB6339DD3F4D /* Build configuration list for PBXNativeTarget "FlipPulse" */;
+			buildPhases = (
+				BA7A86A4693F69F0A7F3E2F8 /* Sources */,
+				589FF8102D407487D562D394 /* Embed Foundation Extensions */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+				81BF8DF9EDE0013FFFC9B867 /* PBXTargetDependency */,
+			);
+			name = FlipPulse;
+			packageProductDependencies = (
+			);
+			productName = FlipPulse;
+			productReference = 235997CF453699189FE7740F /* FlipPulse.app */;
+			productType = "com.apple.product-type.application";
+		};
+		8C338EA13AA187BA4355320B /* FlipPulseWidgets */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = F44DBFD111EF96A134AFD1DB /* Build configuration list for PBXNativeTarget "FlipPulseWidgets" */;
+			buildPhases = (
+				E13AA6AF6C46EF2BBCE14920 /* Sources */,
+				D8CE95BC4EAEE5D6F817EB20 /* Frameworks */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			name = FlipPulseWidgets;
+			packageProductDependencies = (
+			);
+			productName = FlipPulseWidgets;
+			productReference = 4A39038409ABABD05F2F9A2C /* FlipPulseWidgets.appex */;
+			productType = "com.apple.product-type.app-extension";
+		};
+/* End PBXNativeTarget section */
+
+/* Begin PBXProject section */
+		F09853AF929A627DCE4AF34B /* Project object */ = {
+			isa = PBXProject;
+			attributes = {
+				BuildIndependentTargetsInParallel = YES;
+				LastUpgradeCheck = 1600;
+				TargetAttributes = {
+					11B822B0C0F0450D6B8EE9A1 = {
+						ProvisioningStyle = Automatic;
+					};
+					8C338EA13AA187BA4355320B = {
+						ProvisioningStyle = Automatic;
+					};
+				};
+			};
+			buildConfigurationList = 3466B7C3392F8D28F9B9209B /* Build configuration list for PBXProject "FlipPulse" */;
+			developmentRegion = en;
+			hasScannedForEncodings = 0;
+			knownRegions = (
+				Base,
+				en,
+			);
+			mainGroup = A8F84E87BAF7A42B99AE39DF;
+			minimizedProjectReferenceProxies = 1;
+			preferredProjectObjectVersion = 77;
+			productRefGroup = 311CAAAB39B5D403362E060F /* Products */;
+			projectDirPath = "";
+			projectRoot = "";
+			targets = (
+				11B822B0C0F0450D6B8EE9A1 /* FlipPulse */,
+				8C338EA13AA187BA4355320B /* FlipPulseWidgets */,
+			);
+		};
+/* End PBXProject section */
+
+/* Begin PBXSourcesBuildPhase section */
+		BA7A86A4693F69F0A7F3E2F8 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				776F79D2373FA46133E2ACDE /* CoverTheme.swift in Sources */,
+				35737D487048EFE271EB6574 /* DotMatrixCanvas.swift in Sources */,
+				47A7B2EBC97454E079FC3D97 /* DuoTentDashboardView.swift in Sources */,
+				A92BF5B834F8E33DA2EF41AB /* FlipPulseApp.swift in Sources */,
+				EB602A90E43A7D43FDC99C5B /* PulseStore.swift in Sources */,
+				2D16BF04B913B0C067CC6DFE /* SettingsSheetView.swift in Sources */,
+				83C8D461CD9140DA62281038 /* TelemetryModels.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		E13AA6AF6C46EF2BBCE14920 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				B43E7CEC0C0C0A2E5487E722 /* CoverTheme.swift in Sources */,
+				0BA9E6E1B7FF5452B01FCF89 /* DotMatrixCanvas.swift in Sources */,
+				5A14A1F1D52FCC4EDAC860ED /* FlipPulseWidgetsBundle.swift in Sources */,
+				82FA88DCCD4E716695209740 /* PulseStore.swift in Sources */,
+				8C2AFAE0E0A8A9EC557F5C86 /* StandByWidgets.swift in Sources */,
+				9D983BCDCE26447E4177512F /* TelemetryModels.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXSourcesBuildPhase section */
+
+/* Begin PBXTargetDependency section */
+		81BF8DF9EDE0013FFFC9B867 /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			target = 8C338EA13AA187BA4355320B /* FlipPulseWidgets */;
+			targetProxy = E174E6F9980BD590B4A333FB /* PBXContainerItemProxy */;
+		};
+/* End PBXTargetDependency section */
+
+/* Begin XCBuildConfiguration section */
+		090205F6D6D9AEF94F66935F /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				CODE_SIGN_IDENTITY = "iPhone Developer";
+				CODE_SIGN_STYLE = Automatic;
+				INFOPLIST_FILE = FlipPulse/Info.plist;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = com.mepride.flippulse;
+				PRODUCT_NAME = FlipPulse;
+				SDKROOT = iphoneos;
+				SUPPORTS_MACCATALYST = NO;
+				TARGETED_DEVICE_FAMILY = "1,2";
+			};
+			name = Debug;
+		};
+		4A44F1402CF11B80460E3156 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ALWAYS_SEARCH_USER_PATHS = NO;
+				CLANG_ANALYZER_NONNULL = YES;
+				CLANG_ANALYZER_NUMBER_OBJECT_CONVERSION = YES_AGGRESSIVE;
+				CLANG_CXX_LANGUAGE_STANDARD = "gnu++14";
+				CLANG_CXX_LIBRARY = "libc++";
+				CLANG_ENABLE_MODULES = YES;
+				CLANG_ENABLE_OBJC_ARC = YES;
+				CLANG_ENABLE_OBJC_WEAK = YES;
+				CLANG_WARN_BLOCK_CAPTURE_AUTORELEASING = YES;
+				CLANG_WARN_BOOL_CONVERSION = YES;
+				CLANG_WARN_COMMA = YES;
+				CLANG_WARN_CONSTANT_CONVERSION = YES;
+				CLANG_WARN_DEPRECATED_OBJC_IMPLEMENTATIONS = YES;
+				CLANG_WARN_DIRECT_OBJC_ISA_USAGE = YES_ERROR;
+				CLANG_WARN_DOCUMENTATION_COMMENTS = YES;
+				CLANG_WARN_EMPTY_BODY = YES;
+				CLANG_WARN_ENUM_CONVERSION = YES;
+				CLANG_WARN_INFINITE_RECURSION = YES;
+				CLANG_WARN_INT_CONVERSION = YES;
+				CLANG_WARN_NON_LITERAL_NULL_CONVERSION = YES;
+				CLANG_WARN_OBJC_IMPLICIT_RETAIN_SELF = YES;
+				CLANG_WARN_OBJC_LITERAL_CONVERSION = YES;
+				CLANG_WARN_OBJC_ROOT_CLASS = YES_ERROR;
+				CLANG_WARN_QUOTED_INCLUDE_IN_FRAMEWORK_HEADER = YES;
+				CLANG_WARN_RANGE_LOOP_ANALYSIS = YES;
+				CLANG_WARN_STRICT_PROTOTYPES = YES;
+				CLANG_WARN_SUSPICIOUS_MOVE = YES;
+				CLANG_WARN_UNGUARDED_AVAILABILITY = YES_AGGRESSIVE;
+				CLANG_WARN_UNREACHABLE_CODE = YES;
+				CLANG_WARN__DUPLICATE_METHOD_MATCH = YES;
+				COPY_PHASE_STRIP = NO;
+				CURRENT_PROJECT_VERSION = 1;
+				DEBUG_INFORMATION_FORMAT = "dwarf-with-dsym";
+				ENABLE_NS_ASSERTIONS = NO;
+				ENABLE_STRICT_OBJC_MSGSEND = YES;
+				GCC_C_LANGUAGE_STANDARD = gnu11;
+				GCC_NO_COMMON_BLOCKS = YES;
+				GCC_WARN_64_TO_32_BIT_CONVERSION = YES;
+				GCC_WARN_ABOUT_RETURN_TYPE = YES_ERROR;
+				GCC_WARN_UNDECLARED_SELECTOR = YES;
+				GCC_WARN_UNINITIALIZED_AUTOS = YES_AGGRESSIVE;
+				GCC_WARN_UNUSED_FUNCTION = YES;
+				GCC_WARN_UNUSED_VARIABLE = YES;
+				GENERATE_INFOPLIST_FILE = NO;
+				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
+				MARKETING_VERSION = 0.5.0;
+				MTL_ENABLE_DEBUG_INFO = NO;
+				MTL_FAST_MATH = YES;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SDKROOT = iphoneos;
+				SWIFT_COMPILATION_MODE = wholemodule;
+				SWIFT_OPTIMIZATION_LEVEL = "-O";
+				SWIFT_VERSION = 5.9;
+				TARGETED_DEVICE_FAMILY = "1,2";
+			};
+			name = Release;
+		};
+		8D2D6675A78324B8DF0C5AD3 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				CODE_SIGN_STYLE = Automatic;
+				INFOPLIST_FILE = FlipPulseWidgets/Info.plist;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@executable_path/../../Frameworks",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = com.mepride.flippulse.widgets;
+				PRODUCT_NAME = FlipPulseWidgets;
+				SDKROOT = iphoneos;
+				SKIP_INSTALL = YES;
+				TARGETED_DEVICE_FAMILY = "1,2";
+			};
+			name = Release;
+		};
+		B9D91D0D1F3F3D510DA90F42 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				CODE_SIGN_IDENTITY = "iPhone Developer";
+				CODE_SIGN_STYLE = Automatic;
+				INFOPLIST_FILE = FlipPulse/Info.plist;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = com.mepride.flippulse;
+				PRODUCT_NAME = FlipPulse;
+				SDKROOT = iphoneos;
+				SUPPORTS_MACCATALYST = NO;
+				TARGETED_DEVICE_FAMILY = "1,2";
+			};
+			name = Release;
+		};
+		BBD170E0A0AFE211DD4A4191 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				CODE_SIGN_STYLE = Automatic;
+				INFOPLIST_FILE = FlipPulseWidgets/Info.plist;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@executable_path/../../Frameworks",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = com.mepride.flippulse.widgets;
+				PRODUCT_NAME = FlipPulseWidgets;
+				SDKROOT = iphoneos;
+				SKIP_INSTALL = YES;
+				TARGETED_DEVICE_FAMILY = "1,2";
+			};
+			name = Debug;
+		};
+		C29A96E0B639F59EAF93D0A6 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ALWAYS_SEARCH_USER_PATHS = NO;
+				CLANG_ANALYZER_NONNULL = YES;
+				CLANG_ANALYZER_NUMBER_OBJECT_CONVERSION = YES_AGGRESSIVE;
+				CLANG_CXX_LANGUAGE_STANDARD = "gnu++14";
+				CLANG_CXX_LIBRARY = "libc++";
+				CLANG_ENABLE_MODULES = YES;
+				CLANG_ENABLE_OBJC_ARC = YES;
+				CLANG_ENABLE_OBJC_WEAK = YES;
+				CLANG_WARN_BLOCK_CAPTURE_AUTORELEASING = YES;
+				CLANG_WARN_BOOL_CONVERSION = YES;
+				CLANG_WARN_COMMA = YES;
+				CLANG_WARN_CONSTANT_CONVERSION = YES;
+				CLANG_WARN_DEPRECATED_OBJC_IMPLEMENTATIONS = YES;
+				CLANG_WARN_DIRECT_OBJC_ISA_USAGE = YES_ERROR;
+				CLANG_WARN_DOCUMENTATION_COMMENTS = YES;
+				CLANG_WARN_EMPTY_BODY = YES;
+				CLANG_WARN_ENUM_CONVERSION = YES;
+				CLANG_WARN_INFINITE_RECURSION = YES;
+				CLANG_WARN_INT_CONVERSION = YES;
+				CLANG_WARN_NON_LITERAL_NULL_CONVERSION = YES;
+				CLANG_WARN_OBJC_IMPLICIT_RETAIN_SELF = YES;
+				CLANG_WARN_OBJC_LITERAL_CONVERSION = YES;
+				CLANG_WARN_OBJC_ROOT_CLASS = YES_ERROR;
+				CLANG_WARN_QUOTED_INCLUDE_IN_FRAMEWORK_HEADER = YES;
+				CLANG_WARN_RANGE_LOOP_ANALYSIS = YES;
+				CLANG_WARN_STRICT_PROTOTYPES = YES;
+				CLANG_WARN_SUSPICIOUS_MOVE = YES;
+				CLANG_WARN_UNGUARDED_AVAILABILITY = YES_AGGRESSIVE;
+				CLANG_WARN_UNREACHABLE_CODE = YES;
+				CLANG_WARN__DUPLICATE_METHOD_MATCH = YES;
+				COPY_PHASE_STRIP = NO;
+				CURRENT_PROJECT_VERSION = 1;
+				DEBUG_INFORMATION_FORMAT = dwarf;
+				ENABLE_STRICT_OBJC_MSGSEND = YES;
+				ENABLE_TESTABILITY = YES;
+				GCC_C_LANGUAGE_STANDARD = gnu11;
+				GCC_DYNAMIC_NO_PIC = NO;
+				GCC_NO_COMMON_BLOCKS = YES;
+				GCC_OPTIMIZATION_LEVEL = 0;
+				GCC_PREPROCESSOR_DEFINITIONS = (
+					"$(inherited)",
+					"DEBUG=1",
+				);
+				GCC_WARN_64_TO_32_BIT_CONVERSION = YES;
+				GCC_WARN_ABOUT_RETURN_TYPE = YES_ERROR;
+				GCC_WARN_UNDECLARED_SELECTOR = YES;
+				GCC_WARN_UNINITIALIZED_AUTOS = YES_AGGRESSIVE;
+				GCC_WARN_UNUSED_FUNCTION = YES;
+				GCC_WARN_UNUSED_VARIABLE = YES;
+				GENERATE_INFOPLIST_FILE = NO;
+				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
+				MARKETING_VERSION = 0.5.0;
+				MTL_ENABLE_DEBUG_INFO = INCLUDE_SOURCE;
+				MTL_FAST_MATH = YES;
+				ONLY_ACTIVE_ARCH = YES;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SDKROOT = iphoneos;
+				SWIFT_ACTIVE_COMPILATION_CONDITIONS = DEBUG;
+				SWIFT_OPTIMIZATION_LEVEL = "-Onone";
+				SWIFT_VERSION = 5.9;
+				TARGETED_DEVICE_FAMILY = "1,2";
+			};
+			name = Debug;
+		};
+/* End XCBuildConfiguration section */
+
+/* Begin XCConfigurationList section */
+		18DEB2B87FAEAB6339DD3F4D /* Build configuration list for PBXNativeTarget "FlipPulse" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				090205F6D6D9AEF94F66935F /* Debug */,
+				B9D91D0D1F3F3D510DA90F42 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Debug;
+		};
+		3466B7C3392F8D28F9B9209B /* Build configuration list for PBXProject "FlipPulse" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				C29A96E0B639F59EAF93D0A6 /* Debug */,
+				4A44F1402CF11B80460E3156 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Debug;
+		};
+		F44DBFD111EF96A134AFD1DB /* Build configuration list for PBXNativeTarget "FlipPulseWidgets" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				BBD170E0A0AFE211DD4A4191 /* Debug */,
+				8D2D6675A78324B8DF0C5AD3 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Debug;
+		};
+/* End XCConfigurationList section */
+	};
+	rootObject = F09853AF929A627DCE4AF34B /* Project object */;
+}

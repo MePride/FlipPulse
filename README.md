@@ -66,3 +66,16 @@ cd android
 ```
 
 Download prebuilt APKs from [Releases](https://github.com/MePride/FlipPulse/releases) or track updates automatically in **Obtainium**.
+
+## 3. iPhone Duo / iOS App & StandBy Widgets (`ios/`)
+
+Native **SwiftUI** app tailored for the **iPhone Duo** 5.4-inch OLED outer screen (`678×466 pt` landscape Tent Mode) + **iOS 27 StandBy** dual widgets:
+
+- **Widescreen Dual-Column Tent Mode (Layout 1)**: 4-computer Scheme H top fleet bar, giant 3-layer concentric rounded-square gauges, dot-matrix `RAM/CPU/DISK` (red CPU highlight), 3-column AI Quotas, 4-row `SESSIONS`, auto-hiding Theme/Settings pills, all 4 themes (`C · DOT`, `F · CRT`, `G · E-INK`, `B · GLASS`), `isIdleTimerDisabled` keep-awake, and 4-layer OLED Burn-In Guard.
+- **StandBy Dual Widgets (`FlipPulseWidgets`)**: Unlocked-free Tent Mode StandBy widgets (Primary Triple Gauge + Multi-Host Fleet & Sessions with interactive `AppIntent` refresh).
+
+```bash
+open ios/FlipPulse.xcodeproj
+# Or regenerate the project from ios/project.yml:
+cd ios && xcodegen generate
+```
