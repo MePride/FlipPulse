@@ -1,0 +1,43 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8" />
+<title>FlipPulse Z Flip 6 外屏 UI 方案对比（Codex CLI 生图）</title>
+<style>
+  body { background:#050608; color:#f1f5f9; font-family:-apple-system,BlinkMacSystemFont,"SF Pro Display",sans-serif; margin:0; padding:32px 24px; }
+  h1 { font-size:22px; margin:0 0 6px; font-weight:600; }
+  p.sub { color:#94a3b8; font-size:13px; margin:0 0 28px; }
+  .grid { display:grid; grid-template-columns:repeat(auto-fit, minmax(360px, 1fr)); gap:24px; max-width:1280px; }
+  .card { background:#0e1116; border:1px solid #1f2530; border-radius:20px; padding:18px; }
+  .tag { display:inline-block; font-size:11px; font-weight:700; letter-spacing:.08em; padding:3px 9px; border-radius:999px; background:#1c222e; color:#e2e8f0; margin-bottom:10px; }
+  .title { font-size:16px; font-weight:600; margin:0 0 6px; }
+  .desc { color:#94a3b8; font-size:12.5px; line-height:1.5; margin:0 0 14px; min-height:38px; }
+  .screen { border-radius:24px; overflow:hidden; border:1px solid #262c38; background:#000; box-shadow:0 16px 40px rgba(0,0,0,.6); }
+  .screen img { width:100%; display:block; }
+</style>
+</head>
+<body>
+  <h1>FlipPulse · Z Flip 6 外屏 UI 方案对比（748 × 720）</h1>
+  <p class="sub">均由本机 Codex CLI 生图模型生成，严格避让右下双摄区域。挑出你最喜欢的一套（或说出想混搭的元素），我将 1:1 像素级还原到 Android Canvas 代码中。</p>
+  <div class="grid">
+    <div class="card">
+      <div class="tag">方案 A · 推荐</div>
+      <div class="title">Braun / Teenage Engineering 精密硬件风</div>
+      <div class="desc">深石墨凹槽 + 钛白 + 单一国际信号橙。零杂色、工业仪器质感拉满，干掉丑陋的 <code>--</code> 占位符。</div>
+      <div class="screen"><img src="concept_a_braun_te.png" alt="Concept A" /></div>
+    </div>
+    <div class="card">
+      <div class="tag">方案 B</div>
+      <div class="title">Apple Watch Ultra 深空液态玻璃 Bento 风</div>
+      <div class="desc">大圆角暗色磨砂玻璃分块 + 顶部微高光描边 + 冰青/薄荷/柔紫和谐冷光，原厂旗舰表盘感最强。</div>
+      <div class="screen"><img src="concept_b_apple_glass.png" alt="Concept B" /></div>
+    </div>
+    <div class="card">
+      <div class="tag">方案 C</div>
+      <div class="title">Nothing OS 点阵极简黑红风</div>
+      <div class="desc">点阵圆角方形三环 + 经典点阵数字 + 单一信号红点缀，桌面辨识度和极客味最浓。</div>
+      <div class="screen"><img src="concept_c_nothing_dot.png" alt="Concept C" /></div>
+    </div>
+  </div>
+</body>
+</html>

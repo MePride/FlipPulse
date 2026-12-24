@@ -12,7 +12,6 @@ import android.view.View
 import android.view.WindowManager
 import android.widget.Button
 import android.widget.EditText
-import android.widget.ImageView
 import android.widget.ScrollView
 import android.widget.Toast
 import androidx.activity.result.contract.ActivityResultContracts
@@ -28,26 +27,25 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
-import kotlin.math.cos
 import kotlin.math.max
 import kotlin.math.min
-import kotlin.math.sin
 
 class MainActivity : AppCompatActivity() {
 
-    private lateinit var ivDeskFace: ImageView
+    private lateinit var deskFaceView: CoverFaceView
     private lateinit var mainScroll: ScrollView
-    private lateinit var ivLiveFace: ImageView
+    private lateinit var liveFaceView: CoverFaceView
     private lateinit var etServerUrl: EditText
     private lateinit var etToken: EditText
     private lateinit var swKeepAwake: MaterialSwitch
     private lateinit var swCoverAutoShow: MaterialSwitch
     private lateinit var swLiveMonitor: MaterialSwitch
     private lateinit var btnRotate: Button
+    private lateinit var btnThemeGlass: Button
+    private lateinit var btnThemeNothing: Button
 
     private var autoRefreshJob: Job? = null
     private var isCoverDeskMode: Boolean = false
-    private var burnInTick: Int = 0
 
     private val notifPermLauncher = registerForActivityResult(
         ActivityResultContracts.RequestPermission()
@@ -63,17 +61,25 @@ class MainActivity : AppCompatActivity() {
             setShowWhenLocked(true)
             setTurnScreenOn(true)
         }
+        WindowCompat.setDecorFitsSystemWindows(window, false)
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+            window.attributes = window.attributes.apply {
+                layoutInDisplayCutoutMode = WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_ALWAYS
+            }
+        }
         setContentView(R.layout.activity_main)
 
-        ivDeskFace = findViewById(R.id.iv_desk_face)
+        deskFaceView = findViewById(R.id.desk_face_view)
         mainScroll = findViewById(R.id.main_scroll)
-        ivLiveFace = findViewById(R.id.iv_live_face)
+        liveFaceView = findViewById(R.id.live_face_view)
         etServerUrl = findViewById(R.id.et_server_url)
         etToken = findViewById(R.id.et_token)
         swKeepAwake = findViewById(R.id.sw_keep_awake)
         swCoverAutoShow = findViewById(R.id.sw_cover_auto_show)
         swLiveMonitor = findViewById(R.id.sw_live_monitor)
         btnRotate = findViewById(R.id.btn_rotate)
+        btnThemeGlass = findViewById(R.id.btn_theme_glass)
+        btnThemeNothing = findViewById(R.id.btn_theme_nothing)
 
         val container = findViewById<View>(R.id.main_container)
         ViewCompat.setOnApplyWindowInsetsListener(container) { v, insets ->
@@ -94,11 +100,29 @@ class MainActivity : AppCompatActivity() {
         swLiveMonitor.isChecked = PulsePrefs.isLiveMonitorEnabled(this)
         updateRotateButtonLabel()
 
-        ivLiveFace.setOnClickListener { refreshNow() }
-        ivDeskFace.setOnClickListener { refreshNow() }
-        ivDeskFace.setOnLongClickListener {
-            cycleRotation()
-            true
+        val initialTheme = PulsePrefs.getTheme(this)
+        deskFaceView.setTheme(initialTheme, animate = false)
+        liveFaceView.setTheme(initialTheme, animate = false)
+        updateThemeButtons(initialTheme)
+
+        val bindFaceCallbacks: (CoverFaceView) -> Unit = { face ->
+            face.onRefreshRequested = { refreshNow() }
+            face.onThemeToggled = {
+                val next = PulsePrefs.toggleTheme(this)
+                applyTheme(next, animate = true)
+            }
+            face.onLongPressRotate = { cycleRotation() }
+        }
+        bindFaceCallbacks(deskFaceView)
+        bindFaceCallbacks(liveFaceView)
+
+        btnThemeGlass.setOnClickListener {
+            PulsePrefs.setTheme(this, CoverTheme.APPLE_GLASS)
+            applyTheme(CoverTheme.APPLE_GLASS, animate = true)
+        }
+        btnThemeNothing.setOnClickListener {
+            PulsePrefs.setTheme(this, CoverTheme.NOTHING_DOT)
+            applyTheme(CoverTheme.NOTHING_DOT, animate = true)
         }
 
         btnRotate.setOnClickListener { cycleRotation() }
@@ -146,17 +170,29 @@ class MainActivity : AppCompatActivity() {
         }
 
         applyDisplayLayout(resources.configuration)
-        renderFace(PulsePrefs.getCachedSnapshot(this), PulsePrefs.getLastError(this))
+        pushFaceData(PulsePrefs.getCachedSnapshot(this), PulsePrefs.getLastError(this))
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        val curTheme = PulsePrefs.getTheme(this)
+        deskFaceView.setTheme(curTheme, animate = false)
+        liveFaceView.setTheme(curTheme, animate = false)
+        updateThemeButtons(curTheme)
     }
 
     override fun onConfigurationChanged(newConfig: Configuration) {
         super.onConfigurationChanged(newConfig)
         applyDisplayLayout(newConfig)
-        renderFace(PulsePrefs.getCachedSnapshot(this), PulsePrefs.getLastError(this))
+        pushFaceData(PulsePrefs.getCachedSnapshot(this), PulsePrefs.getLastError(this))
     }
 
     override fun onResume() {
         super.onResume()
+        val curTheme = PulsePrefs.getTheme(this)
+        deskFaceView.setTheme(curTheme, animate = false)
+        liveFaceView.setTheme(curTheme, animate = false)
+        updateThemeButtons(curTheme)
         applyDisplayLayout(resources.configuration)
         applyKeepScreenOn()
         if (PulsePrefs.isCoverAutoShowEnabled(this) || PulsePrefs.isLiveMonitorEnabled(this)) {
@@ -169,6 +205,18 @@ class MainActivity : AppCompatActivity() {
         autoRefreshJob?.cancel()
         autoRefreshJob = null
         super.onPause()
+    }
+
+    private fun applyTheme(theme: CoverTheme, animate: Boolean) {
+        deskFaceView.setTheme(theme, animate = animate)
+        liveFaceView.setTheme(theme, animate = animate)
+        updateThemeButtons(theme)
+        CoverPulseWidgetProvider.renderAll(this)
+    }
+
+    private fun updateThemeButtons(active: CoverTheme) {
+        btnThemeGlass.alpha = if (active == CoverTheme.APPLE_GLASS) 1.0f else 0.55f
+        btnThemeNothing.alpha = if (active == CoverTheme.NOTHING_DOT) 1.0f else 0.55f
     }
 
     private fun isFlexWindow(config: Configuration): Boolean {
@@ -184,14 +232,16 @@ class MainActivity : AppCompatActivity() {
         isCoverDeskMode = isFlexWindow(config)
         val controller = WindowCompat.getInsetsController(window, window.decorView)
         if (isCoverDeskMode) {
-            ivDeskFace.visibility = View.VISIBLE
+            deskFaceView.visibility = View.VISIBLE
             mainScroll.visibility = View.GONE
+            deskFaceView.setRotationDegrees(PulsePrefs.getRotationDegrees(this))
             controller.systemBarsBehavior =
                 WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
             controller.hide(WindowInsetsCompat.Type.systemBars())
         } else {
-            ivDeskFace.visibility = View.GONE
+            deskFaceView.visibility = View.GONE
             mainScroll.visibility = View.VISIBLE
+            liveFaceView.setRotationDegrees(0)
             controller.show(WindowInsetsCompat.Type.systemBars())
         }
         applyKeepScreenOn()
@@ -213,13 +263,12 @@ class MainActivity : AppCompatActivity() {
                 if (PulsePrefs.getServerUrl(this@MainActivity).isNotBlank()) {
                     val res = TelemetryClient.fetchAndCache(this@MainActivity)
                     CoverPulseWidgetProvider.renderAll(this@MainActivity)
-                    renderFace(
+                    pushFaceData(
                         res.getOrNull() ?: PulsePrefs.getCachedSnapshot(this@MainActivity),
                         if (res.isSuccess) "" else PulsePrefs.getLastError(this@MainActivity)
                     )
                 }
                 delay(15_000L)
-                burnInTick++
             }
         }
     }
@@ -233,7 +282,9 @@ class MainActivity : AppCompatActivity() {
         }
         PulsePrefs.setRotationDegrees(this, next)
         updateRotateButtonLabel()
-        renderFace(PulsePrefs.getCachedSnapshot(this), PulsePrefs.getLastError(this))
+        if (isCoverDeskMode) {
+            deskFaceView.setRotationDegrees(next)
+        }
         Toast.makeText(this, "方向已切换为 ${next}°", Toast.LENGTH_SHORT).show()
     }
 
@@ -260,33 +311,17 @@ class MainActivity : AppCompatActivity() {
         lifecycleScope.launch {
             val res = TelemetryClient.fetchAndCache(this@MainActivity)
             CoverPulseWidgetProvider.renderAll(this@MainActivity)
-            renderFace(
+            pushFaceData(
                 res.getOrNull() ?: PulsePrefs.getCachedSnapshot(this@MainActivity),
                 if (res.isSuccess) "" else PulsePrefs.getLastError(this@MainActivity)
             )
         }
     }
 
-    private fun renderFace(snap: TelemetrySnapshot?, error: String) {
-        val rot = if (isCoverDeskMode) PulsePrefs.getRotationDegrees(this) else 0
-        // Gentle ±3 px burn-in orbit every ~60s when running continuously on the AMOLED cover screen
-        val phase = (burnInTick / 4) * (Math.PI / 4.0)
-        val dx = if (isCoverDeskMode) (cos(phase) * 3.0).toFloat() else 0f
-        val dy = if (isCoverDeskMode) (sin(phase) * 3.0).toFloat() else 0f
-
-        val bmp = CoverCanvasRenderer.renderSnapshot(
-            snapshot = snap,
-            error = error,
-            lastSyncMs = PulsePrefs.getLastSyncMs(this),
-            rotationDegrees = rot,
-            shiftX = dx,
-            shiftY = dy,
-        )
-        if (isCoverDeskMode) {
-            ivDeskFace.setImageBitmap(bmp)
-        } else {
-            ivLiveFace.setImageBitmap(bmp)
-        }
+    private fun pushFaceData(snap: TelemetrySnapshot?, error: String) {
+        val syncMs = PulsePrefs.getLastSyncMs(this)
+        deskFaceView.setData(snap, error, syncMs)
+        liveFaceView.setData(snap, error, syncMs)
     }
 
     private fun dp(value: Int): Int = (value * resources.displayMetrics.density).toInt()

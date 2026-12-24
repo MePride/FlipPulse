@@ -25,13 +25,18 @@ class CoverPulseWidgetProvider : AppWidgetProvider() {
 
     override fun onReceive(context: Context, intent: Intent) {
         super.onReceive(context, intent)
-        if (intent.action == ACTION_REFRESH) {
-            refreshAsync(context)
+        when (intent.action) {
+            ACTION_REFRESH -> refreshAsync(context)
+            ACTION_TOGGLE_THEME -> {
+                PulsePrefs.toggleTheme(context)
+                renderAll(context)
+            }
         }
     }
 
     companion object {
         const val ACTION_REFRESH = "com.mepride.flippulse.ACTION_REFRESH"
+        const val ACTION_TOGGLE_THEME = "com.mepride.flippulse.ACTION_TOGGLE_THEME"
         private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
 
         fun refreshAsync(context: Context) {
@@ -52,6 +57,7 @@ class CoverPulseWidgetProvider : AppWidgetProvider() {
                 snapshot = PulsePrefs.getCachedSnapshot(context),
                 error = PulsePrefs.getLastError(context),
                 lastSyncMs = PulsePrefs.getLastSyncMs(context),
+                theme = PulsePrefs.getTheme(context),
             )
 
             val refreshIntent = Intent(context, CoverPulseWidgetProvider::class.java).apply {
@@ -64,10 +70,20 @@ class CoverPulseWidgetProvider : AppWidgetProvider() {
                 PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
             )
 
+            val themeIntent = Intent(context, CoverPulseWidgetProvider::class.java).apply {
+                action = ACTION_TOGGLE_THEME
+            }
+            val themePending = PendingIntent.getBroadcast(
+                context,
+                1002,
+                themeIntent,
+                PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+            )
+
             val views = RemoteViews(context.packageName, R.layout.widget_cover_pulse).apply {
                 setImageViewBitmap(R.id.iv_cover_canvas, bitmap)
-                setOnClickPendingIntent(R.id.hit_refresh_top, refreshPending)
                 setOnClickPendingIntent(R.id.hit_refresh_pill, refreshPending)
+                setOnClickPendingIntent(R.id.hit_theme_pill, themePending)
             }
 
             for (id in ids) {

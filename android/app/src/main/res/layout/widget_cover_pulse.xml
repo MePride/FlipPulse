@@ -5,7 +5,6 @@
     android:layout_height="match_parent"
     android:background="@color/bg_black">
 
-    <!-- High-DPI 720x748 AMOLED telemetry canvas rendered by CoverCanvasRenderer -->
     <ImageView
         android:id="@+id/iv_cover_canvas"
         android:layout_width="match_parent"
@@ -13,20 +12,26 @@
         android:contentDescription="@string/widget_name"
         android:scaleType="fitCenter" />
 
-    <!-- Unlock-free tap target covering the top-right refresh glyph -->
-    <FrameLayout
-        android:id="@+id/hit_refresh_top"
-        android:layout_width="64dp"
-        android:layout_height="48dp"
-        android:layout_gravity="top|end"
-        android:contentDescription="Refresh" />
-
-    <!-- Unlock-free tap target covering the bottom-left folder-tab sync pill (camera zone stays empty) -->
-    <FrameLayout
-        android:id="@+id/hit_refresh_pill"
-        android:layout_width="140dp"
-        android:layout_height="52dp"
+    <!-- Bottom-left hit targets strictly left of Z Flip 6 camera cutout -->
+    <LinearLayout
+        android:layout_width="178dp"
+        android:layout_height="44dp"
         android:layout_gravity="bottom|start"
-        android:contentDescription="Sync now" />
+        android:orientation="horizontal">
+
+        <FrameLayout
+            android:id="@+id/hit_refresh_pill"
+            android:layout_width="0dp"
+            android:layout_height="match_parent"
+            android:layout_weight="1.15"
+            android:contentDescription="Sync now" />
+
+        <FrameLayout
+            android:id="@+id/hit_theme_pill"
+            android:layout_width="0dp"
+            android:layout_height="match_parent"
+            android:layout_weight="0.85"
+            android:contentDescription="Switch theme" />
+    </LinearLayout>
 
 </FrameLayout>

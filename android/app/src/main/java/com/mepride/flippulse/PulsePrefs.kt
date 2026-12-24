@@ -10,6 +10,7 @@ object PulsePrefs {
     private const val KEY_KEEP_AWAKE = "keep_awake"
     private const val KEY_COVER_AUTO_SHOW = "cover_auto_show"
     private const val KEY_ROTATION_DEG = "rotation_deg"
+    private const val KEY_THEME = "cover_theme"
     private const val KEY_LAST_JSON = "last_json"
     private const val KEY_LAST_ERROR = "last_error"
     private const val KEY_LAST_SYNC_MS = "last_sync_ms"
@@ -57,6 +58,25 @@ object PulsePrefs {
 
     fun setRotationDegrees(context: Context, deg: Int) {
         prefs(context).edit().putInt(KEY_ROTATION_DEG, ((deg % 360) + 360) % 360).apply()
+    }
+
+    fun getTheme(context: Context): CoverTheme {
+        val raw = prefs(context).getString(KEY_THEME, CoverTheme.APPLE_GLASS.id)
+        return CoverTheme.fromId(raw)
+    }
+
+    fun setTheme(context: Context, theme: CoverTheme) {
+        prefs(context).edit().putString(KEY_THEME, theme.id).apply()
+    }
+
+    fun toggleTheme(context: Context): CoverTheme {
+        val next = if (getTheme(context) == CoverTheme.APPLE_GLASS) {
+            CoverTheme.NOTHING_DOT
+        } else {
+            CoverTheme.APPLE_GLASS
+        }
+        setTheme(context, next)
+        return next
     }
 
     fun saveSuccess(context: Context, rawJson: String) {

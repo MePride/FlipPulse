@@ -45,6 +45,7 @@
             <intent-filter>
                 <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
                 <action android:name="com.mepride.flippulse.ACTION_REFRESH" />
+                <action android:name="com.mepride.flippulse.ACTION_TOGGLE_THEME" />
             </intent-filter>
 
             <meta-data

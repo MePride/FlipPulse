@@ -5,14 +5,11 @@
     android:layout_height="match_parent"
     android:background="@color/bg_black">
 
-    <!-- Fullscreen pure-black Cover Desk Mode view (shown automatically on Z Flip 6 cover screen) -->
-    <ImageView
-        android:id="@+id/iv_desk_face"
+    <!-- 60fps Hardware-accelerated Cover Desk Mode view (auto-shown on Z Flip 6 Flex Window) -->
+    <com.mepride.flippulse.CoverFaceView
+        android:id="@+id/desk_face_view"
         android:layout_width="match_parent"
         android:layout_height="match_parent"
-        android:background="@color/bg_black"
-        android:contentDescription="@string/widget_name"
-        android:scaleType="fitCenter"
         android:visibility="gone" />
 
     <!-- Main Screen Dashboard + Settings -->
@@ -30,14 +27,10 @@
             android:orientation="vertical"
             android:padding="12dp">
 
-            <ImageView
-                android:id="@+id/iv_live_face"
+            <com.mepride.flippulse.CoverFaceView
+                android:id="@+id/live_face_view"
                 android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:adjustViewBounds="true"
-                android:background="@color/bg_black"
-                android:contentDescription="@string/widget_name"
-                android:scaleType="fitCenter" />
+                android:layout_height="wrap_content" />
 
             <LinearLayout
                 android:id="@+id/settings_card"
@@ -51,10 +44,37 @@
                 <TextView
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
-                    android:text="TAILSCALE · 帐篷常亮 · NOW BAR"
+                    android:text="主题 · TAILSCALE · 帐篷常亮"
                     android:textColor="@color/text_muted"
                     android:textSize="11sp"
                     android:textStyle="bold" />
+
+                <LinearLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="8dp"
+                    android:orientation="horizontal">
+
+                    <Button
+                        android:id="@+id/btn_theme_glass"
+                        style="@style/Widget.Material3.Button.TonalButton"
+                        android:layout_width="0dp"
+                        android:layout_height="wrap_content"
+                        android:layout_marginEnd="6dp"
+                        android:layout_weight="1"
+                        android:text="B · Apple Glass"
+                        android:textSize="12sp" />
+
+                    <Button
+                        android:id="@+id/btn_theme_nothing"
+                        style="@style/Widget.Material3.Button.TonalButton"
+                        android:layout_width="0dp"
+                        android:layout_height="wrap_content"
+                        android:layout_marginStart="6dp"
+                        android:layout_weight="1"
+                        android:text="C · Nothing Dot"
+                        android:textSize="12sp" />
+                </LinearLayout>
 
                 <EditText
                     android:id="@+id/et_server_url"
@@ -91,7 +111,7 @@
                         android:layout_width="0dp"
                         android:layout_height="wrap_content"
                         android:layout_weight="1"
-                        android:text="外屏帐篷常亮不熄屏（防烧屏微移）"
+                        android:text="外屏帐篷常亮不熄屏"
                         android:textColor="@color/text_primary"
                         android:textSize="13sp" />
 
@@ -171,7 +191,7 @@
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:layout_marginTop="8dp"
-                    android:text="外屏打开自动进入全屏常亮副屏模式：单击刷新 · 长按切换 0°/90°/180° 方向"
+                    android:text="外屏左下角点 B·GLASS / C·DOT 可一键切换主题 · 点 ↻ 刷新 · 长按旋转方向"
                     android:textColor="@color/text_muted"
                     android:textSize="11sp" />
             </LinearLayout>

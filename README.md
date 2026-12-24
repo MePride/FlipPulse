@@ -1,53 +1,46 @@
 # FlipPulse
 
-Always-glanceable **Samsung Galaxy Z Flip 6 Cover Screen (Flex Window)** telemetry & AI quota monitor over **Tailscale** — viewable **without unlocking your phone**.
+Always-glanceable **Samsung Galaxy Z Flip 6 Cover Screen (Flex Window)** telemetry & AI quota monitor over **Tailscale** — with **two selectable hardware-grade themes**, **60fps silky animations**, **auto-show on cover wake**, and **Tent Mode always-on display**.
 
 <p align="center">
-  <img src="docs/cover-preview.png" width="360" alt="FlipPulse Cover Screen Preview with Galaxy Z Flip 6 Camera Cutout Mask" />
+  <img src="docs/live-theme-2.png" width="340" alt="FlipPulse Theme B — Apple Glass (Real Z Flip 6 Capture)" />
+  &nbsp;&nbsp;
+  <img src="docs/live-theme-1.png" width="340" alt="FlipPulse Theme C — Nothing Dot-Matrix (Real Z Flip 6 Capture)" />
 </p>
 
-## Highlights (v0.2.0)
+## Highlights (v0.3.0)
 
-- **Concentric Activity Rings**: High-DPI AMOLED canvas (`720×748`) showing Mac **RAM** (outer), **CPU** (middle), and **Disk** (inner) utilization with subtle bloom and tabular readouts.
-- **Focused AI Remaining Quotas**: Strictly tracks **Antigravity**, **Codex**, and **Claude** with bespoke Canvas vector brand marks:
-  - **Codex**: Automatically parses live remaining window `%`, reset countdown, and credit balance from `~/.codex/sessions/*/*/*/*.jsonl`.
-  - **Antigravity / Claude**: Tracks live active sessions automatically and supports `POST /api/quotas` for pushing exact remaining `%`.
-- **Icon-Tagged Live Sessions**: Displays active Antigravity, Codex, Claude, and Rex terminal sessions with matching brand marks, live status dots, and step/block metrics.
-- **Galaxy Z Flip 6 Camera Cutout Avoidance**: Hard-clipped safe layout guarantees zero pixels in the bottom-right dual-camera zone (`[320,720) × [628,748)`), with an unlock-free `● HH:mm · ↻` sync pill aligned cleanly in the bottom-left folder tab.
-- **Unlock-Free Swipe + Android 16 Now Bar**: Registered as a native Samsung `sub_screen` widget + Android 16 Promoted Live Update notification for One UI 8.5 Now Bar.
+- **Two Switchable Cover Themes** (tap `B · GLASS` / `C · DOT` directly on the cover screen):
+  - **Theme B · Apple Glass**: Deep obsidian frosted Bento cards with specular top-rim sheen, luminous concentric rounded-square gauges, centered AI brand icons.
+  - **Theme C · Nothing Dot**: Concentric LED dot-matrix rounded-square progress rings, vector 5×7 dot-matrix numerals, Swiss hairline grid, single signal-red accent.
+- **Smooth 60fps Motion (`CoverFaceView`)**:
+  - 650ms ease-in-out progress ring interpolation (no snapping or jerky jumping)
+  - Calm 2.8s breathing pulse on live status dots
+  - 260ms cross-fade theme transition & 360° refresh spin
+- **Focused AI Remaining Quotas**: Strictly tracks **Antigravity**, **Codex** (auto-parses live `%` & credit balance from `~/.codex/sessions/*/*/*/*.jsonl`), and **Claude** with bespoke vector icons.
+- **Tent Mode Always-On & Auto-Wake**:
+  - Automatically detects Z Flip 6 Flex Window and holds `SCREEN_BRIGHT_WAKE_LOCK` (`FLAG_KEEP_SCREEN_ON`) so it never times out in Tent Mode.
+  - `PulseMonitorService` listens for `ACTION_SCREEN_ON` and automatically brings FlipPulse back on top of Display 1 whenever you wake the folded/tent cover screen (leaving the inner screen untouched).
+- **Galaxy Z Flip 6 Camera Cutout Safe**: All elements & touch pills sit strictly outside the bottom-right dual-camera cutout (`Rect(379, 654, 748, 720)`).
 
 ## 1. Mac Telemetry Daemon (`agent/`)
 
 Zero external dependencies (Python 3 stdlib only).
 
 ```bash
-# Run manually
-python3 agent/flippulse_agent.py --bind 0.0.0.0 --port 9847
-
-# Or install as auto-starting macOS LaunchAgent
+# Install and start as auto-restarting macOS LaunchAgent
 ./agent/install_launchd.sh
-```
 
-### Push Custom Tasks or AI Quotas
-```bash
-# Push a custom AI task
-python3 agent/flippulse_push.py task \
-  --id "pr-42" --agent Claude --status running --progress 65 --title "Running tests"
-
-# Push Antigravity or Claude remaining quota %
+# Push custom AI task or quota override
+python3 agent/flippulse_push.py task --id pr-42 --agent Claude --status running --progress 65 --title "Running tests"
 python3 agent/flippulse_push.py quota --id claude --remaining 82 --sub "5h · Max"
-python3 agent/flippulse_push.py quota --id antigravity --remaining 90 --sub "Neon"
 ```
 
-## 2. Android Cover Screen App (`android/`)
+## 2. Android App (`android/`)
 
-### Build APK
 ```bash
 cd android
 ./gradlew assembleDebug
 ```
 
-### Setup on Galaxy Z Flip 6
-1. Install **`FlipPulse-v0.2.0.apk`** from [Releases](https://github.com/MePride/FlipPulse/releases) (or track updates automatically in **Obtainium**).
-2. Open **FlipPulse**, enter your Mac's Tailscale URL (e.g. `http://100.x.x.x:9847`), enable **外屏 15s 自动轮询 & Now Bar 胶囊**, and tap **保存配置并立即同步**.
-3. Go to **Settings → Cover screen → Widgets** and enable **FlipPulse AI & Mac**. Fold the phone and swipe left without unlocking; tap `↻` anytime to refresh.
+Download prebuilt APKs from [Releases](https://github.com/MePride/FlipPulse/releases) or track updates automatically in **Obtainium**.
